@@ -1,23 +1,30 @@
 /**
- * guardians.js — one guardian per village (v2.11).
- * Every settlement near the player keeps a guardian at its waystone
- * plaza: he patrols a small beat, charges any monster that strays
- * into the village, and fights it with the hero's own sword arm.
- * Monsters can wear him down — he falls, rests, and rises again at
- * his post. Pure ambience + defence: no save data, seeded per village.
+ * guardians.js — village guardians (v2.11, expanded v2.12).
+ * Every settlement near the player fields a squad of 1–5 guardians
+ * (seeded per village, so a village always fields the same number).
+ * Each biome dresses its guardians differently (guard_<biome> frames,
+ * Flow-generated; the hero frames are the fallback until art lands).
+ * They patrol the plaza, and their first duty is the villagers:
+ * a monster menacing a villager is challenged before anything else.
+ * Monsters can wear a guardian down — he falls, rests, and rises
+ * again at his post. No save data.
  */
-import { CHUNK, TILE, settlementAt, isWater } from '../world/generator.js';
+import { CHUNK, TILE, settlementAt, isWater, mulberry32 } from '../world/generator.js';
 import { villageSolidAt, villageWaystone } from '../world/villages.js';
 
 export const GUARDIAN_NAMES = {
-  meadow: 'Aldric', badlands: 'Rashid', tundra: 'Haldor', mire: 'Mirela', void: 'Kael',
+  meadow: ['Aldric', 'Borin', 'Cedric', 'Doran', 'Emric'],
+  badlands: ['Rashid', 'Tariq', 'Salim', 'Omar', 'Farid'],
+  tundra: ['Haldor', 'Sigrid', 'Bjorn', 'Eirik', 'Torvald'],
+  mire: ['Mirela', 'Sylas', 'Wren', 'Alder', 'Fenwick'],
+  void: ['Kael', 'Vesper', 'Nyx', 'Orin', 'Thane'],
 };
 
 const CHUNK_PX = CHUNK * TILE;
 const MAX_HP = 300;
 const DMG = 18;
-const POST_AGGRO = 300;   // monsters this close to the post are challenged
-const LEASH = 390;        // never chase farther than this from the post
+const POST_AGGRO = 320;   // monsters this close to the post are challenged
+const LEASH = 400;        // never chase farther than this from the post
 const RESPAWN_S = 25;
 
 export class Guardians {
@@ -45,20 +52,27 @@ export class Guardians {
     const key = cx + ',' + cy;
     if (this.list.some(g => g.homeKey === key)) return;
     const ws = villageWaystone(cx, cy);
-    const spot = this._freeSpot(
+    const base = this._freeSpot(
       ws ? ws.x : cx * CHUNK_PX + CHUNK_PX / 2,
       ws ? ws.y + 26 : cy * CHUNK_PX + CHUNK_PX / 2 + 26);
-    const px = spot.x, py = spot.y;
-    this.list.push({
-      kind: 'player', name: GUARDIAN_NAMES[st.biome] || 'Aldric', homeKey: key, hcx: cx, hcy: cy,
-      postX: px, postY: py, x: px, y: py, tx: px, ty: py,
-      hp: MAX_HP, maxHp: MAX_HP, face: 1, moving: false, seed: (cx * 31 + cy * 17) % 10,
-      atkCd: 0, atkT: 0, hurtT: 0, touchCd: 0, waitT: 2, lastDmgT: 99, downT: 0, target: null,
-    });
+    // squad size is a property of the village: 1–5, seeded by its seed
+    const count = st.kind === 'city' ? 3 + Math.floor(st.seed * 3) : 1 + Math.floor(st.seed * 5);
+    const names = GUARDIAN_NAMES[st.biome] || GUARDIAN_NAMES.meadow;
+    const kind = 'guard_' + (st.biome || 'meadow');
+    for (let i = 0; i < count; i++) {
+      const ang = (i / count) * Math.PI * 2 + st.seed * 6;
+      const post = i === 0 ? base : this._freeSpot(base.x + Math.cos(ang) * 34, base.y + Math.sin(ang) * 22);
+      this.list.push({
+        kind, name: names[i % names.length], homeKey: key, hcx: cx, hcy: cy, biome: st.biome,
+        postX: post.x, postY: post.y, x: post.x, y: post.y, tx: post.x, ty: post.y,
+        hp: MAX_HP, maxHp: MAX_HP, face: 1, moving: false, seed: (cx * 31 + cy * 17 + i * 7) % 10,
+        atkCd: 0, atkT: 0, hurtT: 0, touchCd: 0, waitT: 2 + i, lastDmgT: 99, downT: 0, target: null,
+      });
+    }
   }
 
   update(dt, S) {
-    const player = S.player, combat = S.combat;
+    const player = S.player, combat = S.combat, villagers = S.villagers || [];
     this.scanT -= dt;
     if (this.scanT <= 0) {
       this.scanT = 1.0;
@@ -82,14 +96,21 @@ export class Guardians {
       g.atkCd -= dt; g.touchCd -= dt; g.hurtT = Math.max(0, g.hurtT - dt);
       g.atkT = Math.max(0, g.atkT - dt); g.lastDmgT += dt;
 
-      // pick a monster to challenge: nearest living enemy near the post
       if (rethink) {
-        let best = null, bd = POST_AGGRO;
+        // FIRST DUTY: a monster that is menacing a villager
+        let best = null, bs = -1;
         for (const e of combat.enemies) {
           if (e.hp <= 0) continue;
           const dp = Math.hypot(e.x - g.postX, e.y - g.postY);
-          const dg = Math.hypot(e.x - g.x, e.y - g.y);
-          if (dp < POST_AGGRO || dg < 200) { const d = Math.min(dp, dg + 40); if (d < bd + 40) { if (!best || dg < Math.hypot(best.x - g.x, best.y - g.y)) { best = e; bd = dp; } } }
+          if (dp > POST_AGGRO + 60) continue;
+          let score = 1000 - dp;
+          if (e.focusV && e.focusV.homeKey === g.homeKey) score += 5000; // actively hunting a villager
+          for (const v of villagers) {
+            if (v.homeKey !== g.homeKey || v.hp <= 0 || v.indoors) continue;
+            const dv = Math.hypot(e.x - v.x, e.y - v.y);
+            if (dv < 90) score += 2500 - dv * 10; // closing on a villager
+          }
+          if (score > bs) { bs = score; best = e; }
         }
         g.target = best;
       }
@@ -100,7 +121,7 @@ export class Guardians {
       if (g.target) {
         const dx = g.target.x - g.x, dy = g.target.y - g.y, d = Math.hypot(dx, dy) || 1;
         g.face = dx >= 0 ? 1 : -1;
-        if (d > 26) { mx = dx / d; my = dy / d; speed = 106; }
+        if (d > 26) { mx = dx / d; my = dy / d; speed = 108; }
         else if (g.atkCd <= 0) {
           g.atkCd = 0.75; g.atkT = 0.22;
           combat.damageEnemy(g.target, DMG, { source: 'guardian', dirX: dx / d, dirY: dy / d });

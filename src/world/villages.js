@@ -70,6 +70,36 @@ export function villageWaystone(cx, cy) {
   return { x, y, name: st.name, biome: st.biome, cx, cy, key: cx + ',' + cy };
 }
 
+// Village night lights (v2.12): lamp posts along the plaza, a torch at
+// every house front, one campfire at the plaza heart. Positions are
+// derived from the same seeded layout as the buildings, so they are
+// stable per village. The renderer draws them lit only after dark.
+const _lightsCache = new Map();
+export function villageLights(cx, cy) {
+  const key = cx + ',' + cy;
+  if (_lightsCache.has(key)) return _lightsCache.get(key);
+  const st = settlementAt(cx, cy);
+  let out = [];
+  if (st) {
+    const rng = mulberry32((Math.floor(st.seed * 0xffffffff) ^ 0x1A9E5) >>> 0);
+    const ws = villageWaystone(cx, cy);
+    const hx = ws ? ws.x : cx * CHUNK_PX + CHUNK_PX / 2;
+    const hy = ws ? ws.y + 26 : cy * CHUNK_PX + CHUNK_PX / 2 + 26;
+    out.push({ kind: 'campfire', x: hx + 26, y: hy + 6, r: 62, seed: rng() * 9 });
+    const lamps = st.kind === 'city' ? 4 : 3;
+    for (let i = 0; i < lamps; i++) {
+      const a = (i / lamps) * Math.PI * 2 + rng() * 0.7;
+      out.push({ kind: 'lamp', x: hx + Math.cos(a) * (52 + rng() * 22), y: hy + Math.sin(a) * 30, r: 46, seed: rng() * 9 });
+    }
+    for (const b of villageBuildings(cx, cy)) {
+      out.push({ kind: 'torch', x: b.x - 22, y: b.y + 4, r: 30, seed: rng() * 9 });
+    }
+  }
+  if (_lightsCache.size > 60) _lightsCache.clear();
+  _lightsCache.set(key, out);
+  return out;
+}
+
 export function villageWaystoneNear(x, y, r) {
   const cx = Math.floor(x / CHUNK_PX), cy = Math.floor(y / CHUNK_PX);
   for (let ix = cx - 1; ix <= cx + 1; ix++) for (let iy = cy - 1; iy <= cy + 1; iy++) {

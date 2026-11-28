@@ -138,7 +138,7 @@ export class ChunkManager {
       }
     }
     const spawns = [];
-    const n = Math.floor(rng() * 3.2);
+    const n = Math.floor(rng() * 2.72); // v2.12: 15% fewer monster spawns
     for (let i = 0; i < n; i++) {
       const tx = cx * CHUNK + 2 + Math.floor(rng() * (CHUNK - 4));
       const ty = cy * CHUNK + 2 + Math.floor(rng() * (CHUNK - 4));

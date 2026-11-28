@@ -63,15 +63,19 @@ export class Villagers {
     for (let i = mine.length; i < want; i++) {
       const def = cast[(startIdx + i) % cast.length];
       const start = builds.length ? this._frontPoint(builds[Math.floor(rng() * builds.length)], rng) : this._plazaPoint(cx, cy, rng);
+      const home = builds.length ? builds[Math.floor(rng() * builds.length)] : null;
       this.list.push({
         kind: def.kind, name: def.name, homeKey: key, hcx: cx, hcy: cy,
         x: start.x, y: start.y, tx: start.x, ty: start.y,
         moving: false, face: 1, waitT: 1 + rng() * 3, seed: rng() * 10, talked: 0,
+        hp: 60, maxHp: 60, home: home ? { x: home.x, y: home.y + 17 } : null,
+        indoors: false, hurtT: 0, fleeT: 0, downT: 0,
       });
     }
   }
 
-  update(dt, player) {
+  update(dt, player, opts = {}) {
+    const night = !!opts.night;
     this.scanT -= dt;
     if (this.scanT <= 0) {
       this.scanT = 1.0;
@@ -85,7 +89,37 @@ export class Villagers {
       if (this.list.length > 24) this.list.length = 24;
     }
     for (const v of this.list) {
+      v.hurtT = Math.max(0, v.hurtT - dt); v.fleeT = Math.max(0, v.fleeT - dt);
+      if (v.downT > 0) {
+        // knocked down by a monster: rests, then gets back up
+        v.downT -= dt;
+        if (v.downT <= 0) v.hp = v.maxHp;
+        continue;
+      }
+      if (v.hp > 0 && v.hp < v.maxHp && v.fleeT <= 0) v.hp = Math.min(v.maxHp, v.hp + 2.5 * dt);
+      // at night everyone goes home — only the guardians stay out
+      if (night && v.home) {
+        const hd = Math.hypot(v.home.x - v.x, v.home.y - v.y);
+        if (hd > 7) {
+          const nx = v.x + (v.home.x - v.x) / hd * 46 * dt, ny = v.y + (v.home.y - v.y) / hd * 46 * dt;
+          v.x = nx; v.y = ny; v.moving = true; v.face = v.home.x >= v.x ? 1 : -1; v.indoors = false;
+        } else { v.indoors = true; v.moving = false; }
+        continue;
+      }
+      if (!night) v.indoors = false;
       const dp = Math.hypot(player.x - v.x, player.y - v.y);
+      if (v.fleeT > 0) {
+        // run from the monster that hurt her, toward home if she has one
+        const src = v.fleeFrom || player;
+        const ax = v.home ? v.home.x : v.x + (v.x - src.x), ay = v.home ? v.home.y : v.y + (v.y - src.y);
+        const dx = ax - v.x, dy = ay - v.y, d = Math.hypot(dx, dy);
+        if (d > 3) {
+          const nx = v.x + dx / d * 52 * dt, ny = v.y + dy / d * 52 * dt;
+          if (!villageSolidAt(nx, ny) && !isWater(Math.floor(nx / TILE), Math.floor(ny / TILE))) { v.x = nx; v.y = ny; v.moving = true; v.face = dx >= 0 ? 1 : -1; }
+          else v.moving = false;
+        } else v.moving = false;
+        continue;
+      }
       if (!v.moving && dp < 38 && dp > 0.01) v.face = player.x >= v.x ? 1 : -1; // turn to greet you
       if (v.moving) {
         const dx = v.tx - v.x, dy = v.ty - v.y, d = Math.hypot(dx, dy);

@@ -78,6 +78,9 @@ class Game {
       onPlayerDamaged: (dmg, fromX, meta) => this.damagePlayer(dmg, fromX, meta),
       onOrbPickup: (o) => this.onOrbPickup(o),
       onPlayerHitEnemy: (e, dmg) => this.onHitProcs(e, dmg),
+      npcTargets: () => this.villagers.list,
+      isNight: () => this.isNight(),
+      onNpcDamaged: (v, dmg, src) => this.onVillagerHurt(v, dmg, src),
     });
     this.critters = new Critters();
     this.villagers = new Villagers();
@@ -631,6 +634,17 @@ class Game {
     this.bridge.gameplayStart();
     this.hud.toast(phoenix ? 'Phoenix revive!' : 'You wake by the fire, lighter of coin.', 'good');
   }
+  onVillagerHurt(v, dmg, src) {
+    if (v.hp <= 0 || v.downT > 0) return;
+    v.hp -= dmg;
+    v.hurtT = 0.2; v.fleeT = 2.6;
+    if (src) v.fleeFrom = { x: src.x, y: src.y };
+    if (v.hp <= 0) {
+      v.hp = 0; v.downT = 20;
+      this.hud.toast(v.name + ' was knocked down by a monster!', 'bad');
+    }
+  }
+
   onKill(e) {
     this.stats.kills++;
     this.stats['kill_' + e.kind] = (this.stats['kill_' + e.kind] || 0) + 1;
@@ -1275,9 +1289,9 @@ class Game {
     for (const chunk of this.chunks.chunks.values()) for (const node of chunk.nodes.values()) node.hitT = Math.max(0, node.hitT - dt);
     this.combat.update(dt, { player: p, vfx: this.vfx, audio: this.audio, isBlocked: (x, y) => this.buildings.isSolidAt(x, y), worldTier: this.ascension.worldTier });
     this.critters.update(dt, p);
-    this.villagers.update(dt, p);
+    this.villagers.update(dt, p, { night: this.isNight() });
     this.traders.update(dt, p);
-    if (!isDepth()) this.guardians.update(dt, { player: p, combat: this.combat, onDown: () => this.hud.toast(t('guardianDown'), 'bad') });
+    if (!isDepth()) this.guardians.update(dt, { player: p, combat: this.combat, villagers: this.villagers.list, onDown: (g) => this.hud.toast(t('guardianDown'), 'bad') });
     this._updateVillageDiscovery(dt);
     // Keep ambient pressure on the simulation clock; spawnDirector applies its own
     // cooldown and safe-radius checks, while this hook respects player buildings.

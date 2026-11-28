@@ -6,7 +6,7 @@
  */
 import { TILE, CHUNK, NODE_TYPES, isDepth, depthInfo, groundAt, hash2 } from '../world/generator.js';
 import { caveEntranceAt } from '../world/caves.js';
-import { villageWaystone } from '../world/villages.js';
+import { villageWaystone , villageLights } from '../world/villages.js';
 import { BUILD_DEFS } from '../data/items.js';
 import { drawPixelText, pixelTextWidth } from './pixelFont.js';
 
@@ -300,7 +300,7 @@ export class Renderer {
     for (const b of buildings.buildings) if (b.x - camX > -48 && b.y - camY > -64 && b.x - camX < this.viewW + 48 && b.y - camY < this.viewH + 48) drawables.push({ y: b.y + (b.type === 'floor' ? -999 : 6), kind: 'building', b });
     for (const e of combat.enemies) if (e.hp > 0 && e.x - camX > -64 && e.y - camY > -72 && e.x - camX < this.viewW + 64 && e.y - camY < this.viewH + 48) drawables.push({ y: e.y + 6, kind: 'enemy', e });
     if (merchant && merchant.x - camX > -48 && merchant.y - camY > -64 && merchant.x - camX < this.viewW + 48 && merchant.y - camY < this.viewH + 48) drawables.push({ y: merchant.y + 6, kind: 'merchant', m: merchant });
-    for (const v of (S.villagers && S.villagers.list) || []) if (v.x - camX > -40 && v.y - camY > -56 && v.x - camX < this.viewW + 40 && v.y - camY < this.viewH + 40) drawables.push({ y: v.y + 6, kind: 'villager', v });
+    for (const v of (S.villagers && S.villagers.list) || []) if (!v.indoors && v.downT <= 0 && v.x - camX > -40 && v.y - camY > -56 && v.x - camX < this.viewW + 40 && v.y - camY < this.viewH + 40) drawables.push({ y: v.y + 6, kind: 'villager', v });
     for (const t of (S.traders && S.traders.list) || []) if (t.x - camX > -40 && t.y - camY > -56 && t.x - camX < this.viewW + 40 && t.y - camY < this.viewH + 40) drawables.push({ y: t.y + 6, kind: 'trader', t });
     for (const g of (S.guardians && S.guardians.list) || []) if (g.downT <= 0 && g.x - camX > -40 && g.y - camY > -56 && g.x - camX < this.viewW + 40 && g.y - camY < this.viewH + 40) drawables.push({ y: g.y + 6, kind: 'guardian', g });
     for (const chunk of chunks.chunks.values()) { const ws = villageWaystone(chunk.cx, chunk.cy); if (ws && ws.x - camX > -48 && ws.y - camY > -64 && ws.x - camX < this.viewW + 48 && ws.y - camY < this.viewH + 48) drawables.push({ y: ws.y + 6, kind: 'vstone', ws }); }
@@ -308,6 +308,7 @@ export class Renderer {
     if (isDepth()) { const di = depthInfo(); drawables.push({ y: di.ay * TILE + 14, kind: 'caveexit', di }); }
     for (const chunk of chunks.chunks.values()) for (const b of chunk.villageBuildings || []) if (b.x - camX > -56 && b.y - camY > -96 && b.x - camX < this.viewW + 56 && b.y - camY < this.viewH + 48) drawables.push({ y: b.y + 6, kind: 'vbuild', b });
     if (S.critters) for (const c of S.critters.list) if (c.x - camX > -32 && c.y - camY > -32 && c.x - camX < this.viewW + 32 && c.y - camY < this.viewH + 32) drawables.push({ y: c.y + 4, kind: 'critter', c });
+    if (!isDepth()) for (const chunk of chunks.chunks.values()) for (const L of villageLights(chunk.cx, chunk.cy)) if (L.x - camX > -48 && L.y - camY > -48 && L.x - camX < this.viewW + 48 && L.y - camY < this.viewH + 48) drawables.push({ y: L.y + 4, kind: 'vlight', L });
     drawables.push({ y: player.y + 6, kind: 'player' });
     drawables.sort((a, b) => a.y - b.y);
 
@@ -363,6 +364,7 @@ export class Renderer {
       else if (d.kind === 'vbuild') this._drawVillageBuilding(d.b, camX, camY, time, S.darkness || 0);
       else if (d.kind === 'caveent') this._drawCaveEntrance(d.ce, camX, camY, time);
       else if (d.kind === 'caveexit') this._drawCaveExit(d.di, camX, camY, time);
+      else if (d.kind === 'vlight') this._drawVillageLight(d.L, camX, camY, time, S.darkness || 0);
       else if (d.kind === 'player') this._drawPlayer(drawS, camX, camY, time);
     }
 
@@ -941,17 +943,56 @@ export class Renderer {
     }
   }
 
+  _drawVillageLight(L, camX, camY, time, darkness) {
+    const ctx = this.ctx;
+    const sx = Math.round(L.x - camX), sy = Math.round(L.y - camY);
+    const lit = darkness > 0.03;
+    const flick = 0.82 + Math.sin(time * 11 + L.seed * 7) * 0.1 + Math.sin(time * 23 + L.seed * 3) * 0.08;
+    if (L.kind === 'campfire') {
+      this._contactShadow(L.x, L.y + 2, 20, 5, camX, camY);
+      ctx.fillStyle = '#4a4a52'; ctx.fillRect(sx - 8, sy - 1, 4, 3); ctx.fillRect(sx + 4, sy - 1, 4, 3); ctx.fillRect(sx - 2, sy + 1, 5, 3);
+      ctx.fillStyle = '#5e3a22'; ctx.fillRect(sx - 7, sy - 3, 14, 3);
+      ctx.fillStyle = '#6e4525'; ctx.fillRect(sx - 5, sy - 5, 10, 2);
+      if (lit) {
+        ctx.fillStyle = '#ff9d3c'; ctx.fillRect(sx - 2, sy - 10 - Math.round(flick * 2), 4, 7);
+        ctx.fillStyle = '#ffd24d'; ctx.fillRect(sx - 1, sy - 8 - Math.round(flick * 2), 2, 4);
+        if (Math.sin(time * 3 + L.seed) > 0.55) { ctx.fillStyle = 'rgba(255,180,90,0.85)'; ctx.fillRect(sx + 3, sy - 15 - Math.round(flick * 3), 1, 1); }
+      } else {
+        ctx.fillStyle = '#8a8a92'; ctx.fillRect(sx - 1, sy - 6, 2, 3);
+      }
+    } else if (L.kind === 'lamp') {
+      this._contactShadow(L.x, L.y + 2, 8, 3, camX, camY);
+      ctx.fillStyle = '#241a12'; ctx.fillRect(sx - 1, sy - 22, 3, 22);
+      ctx.fillStyle = '#120f1f'; ctx.fillRect(sx - 4, sy - 28, 9, 7);
+      ctx.fillStyle = lit ? '#ffd98a' : '#5a6270';
+      ctx.fillRect(sx - 2, sy - 26, 5, 4);
+      ctx.fillStyle = '#d99b43'; ctx.fillRect(sx - 4, sy - 29, 9, 1);
+    } else { // torch on a house front
+      ctx.fillStyle = '#4a3220'; ctx.fillRect(sx, sy - 9, 2, 7);
+      if (lit) {
+        ctx.fillStyle = '#ff9d3c'; ctx.fillRect(sx - 2, sy - 14 - Math.round(flick), 5, 5);
+        ctx.fillStyle = '#ffe9a8'; ctx.fillRect(sx, sy - 12 - Math.round(flick), 2, 3);
+      } else {
+        ctx.fillStyle = '#2b2b33'; ctx.fillRect(sx - 1, sy - 12, 3, 3);
+      }
+    }
+  }
+
   _drawGuardian(g, camX, camY, time) {
     const opts = { flip: g.face < 0 };
     if (g.hurtT > 0.08) opts.flash = true; else if (g.hurtT > 0) opts.crimson = true;
+    const hasArt = this.sprites.anims && this.sprites.anims[g.kind];
     let img;
-    if (g.atkT > 0) {
+    if (hasArt) {
+      const state = g.atkT > 0 ? 'attack' : g.moving ? 'run' : 'idle';
+      img = this.sprites.frameInfo(g.kind, state, time + g.seed * 3, opts).img;
+    } else if (g.atkT > 0) {
       const prog = Math.min(1, Math.max(0, 1 - g.atkT / 0.22));
       img = this.sprites.get('hero_attack' + Math.min(3, Math.floor(prog * 4)), opts);
     } else {
       img = this.sprites.frameInfo('player', g.moving ? 'run' : 'idle', time + g.seed * 3, opts).img;
     }
-    const sz = this.sprites.frameSize('player');
+    const sz = hasArt ? this.sprites.frameSize(g.kind) : this.sprites.frameSize('player');
     const dw = Math.round(sz.w * 1.12), dh = Math.round(sz.h * 1.12);
     const sx = Math.round(g.x - dw / 2 - camX), sy = Math.round(g.y + 8 - dh - camY);
     this._contactShadow(g.x, g.y + 8, 19, 6, camX, camY);
@@ -1176,6 +1217,10 @@ export class Renderer {
       }
     }
     if (S.combat.boss) lights.push({ x: S.combat.boss.x, y: S.combat.boss.y - 10, r: 56, color: 'rgba(180,80,255,' });
+    if (!S.inCave) for (const chunk of S.chunks.chunks.values()) for (const L of villageLights(chunk.cx, chunk.cy)) {
+      if (L.x - camX < -90 || L.y - camY < -90 || L.x - camX > this.viewW + 90 || L.y - camY > this.viewH + 90) continue;
+      lights.push({ x: L.x, y: L.y - (L.kind === 'lamp' ? 24 : 8), r: L.r });
+    }
     lctx.globalCompositeOperation = 'destination-out';
     for (const L of lights) {
       const sx = Math.round(L.x - camX), sy = Math.round(L.y - camY);

@@ -24,10 +24,12 @@ export const ENEMY_DEFS = {
   slime:    { name: 'Pixel Slime', hp: 26, dmg: 6, speed: 26, radius: 8, xp: 14, gold: [2, 6], drops: { slime_gel: 0.55, berry: 0.18 }, ranged: 0 },
   scorpion: { name: 'Amber Scorpion', hp: 44, dmg: 10, speed: 34, radius: 9, xp: 24, gold: [4, 10], drops: { scorpion_shell: 0.4, gold_ore: 0.15 }, ranged: 0 },
   wolf:     { name: 'Frost Wolf', hp: 58, dmg: 13, speed: 52, radius: 9, xp: 34, gold: [5, 12], drops: { wolf_pelt: 0.42, crystal: 0.1 }, ranged: 0 },
-  witch:    { name: 'Bog Witch', hp: 52, dmg: 11, speed: 30, radius: 9, xp: 40, gold: [8, 16], drops: { witch_hat: 0.3, herb: 0.6, mushroom: 0.3 }, ranged: 150 },
-  anomaly:  { name: 'Void Anomaly', hp: 84, dmg: 17, speed: 38, radius: 9, xp: 58, gold: [12, 24], drops: { astral_shard: 0.35, crystal: 0.3 }, ranged: 170 },
+  witch:    { name: 'Bog Witch', hp: 52, dmg: 11, speed: 30, radius: 9, xp: 40, gold: [8, 16], drops: { witch_hat: 0.3, herb: 0.6, mushroom: 0.3 }, ranged: 150, nightLean: true },
+  anomaly:  { name: 'Void Anomaly', hp: 84, dmg: 17, speed: 38, radius: 9, xp: 58, gold: [12, 24], drops: { astral_shard: 0.35, crystal: 0.3 }, ranged: 170, nightLean: true },
   bee:      { name: 'Meadow Bee', hp: 14, dmg: 5, speed: 56, radius: 7, xp: 10, gold: [1, 3], drops: { honey: 0.3 }, ranged: 0 },
   sprout:   { name: 'Spit Sprout', hp: 20, dmg: 6, speed: 30, radius: 7, xp: 12, gold: [2, 5], drops: { herb: 0.5, berry: 0.15 }, ranged: 120 },
+  shade:    { name: 'Night Shade', hp: 46, dmg: 13, speed: 46, radius: 9, xp: 38, gold: [7, 14], drops: { astral_shard: 0.18, mushroom: 0.3 }, ranged: 0, nightOnly: true },
+  wisp:     { name: 'Gloom Wisp', hp: 34, dmg: 12, speed: 40, radius: 8, xp: 44, gold: [9, 18], drops: { astral_shard: 0.28, crystal: 0.18 }, ranged: 150, nightOnly: true },
   hornet:   { name: 'Thorn Hornet', hp: 48, dmg: 11, speed: 66, radius: 9, xp: 30, gold: [4, 9], drops: { honey: 0.5, thorn_stinger: 0.35 }, ranged: 0 },
   boss:     { name: 'VOID GOLEM', hp: 1450, dmg: 26, speed: 24, radius: 20, xp: 600, gold: [220, 380], drops: { astral_shard: 1.0, crystal: 1.0 }, ranged: 190, boss: true, minion: 'anomaly' },
   kingslime:{ name: 'KING SLIME', hp: 880, dmg: 20, speed: 30, radius: 16, xp: 430, gold: [140, 250], drops: { slime_gel: 1.0, star_petal: 0.55 }, ranged: 0, boss: true, minion: 'slime' },
@@ -65,7 +67,7 @@ function poolGet(pool) { for (const o of pool) if (!o.active) { o.active = true;
 
 export class Combat {
   constructor(hooks) {
-    this.hooks = hooks; // {onKill, onPlayerDamaged, onOrbPickup, onPlayerHitEnemy, vfx, audio}
+    this.hooks = hooks; // {onKill, onPlayerDamaged, onOrbPickup, onPlayerHitEnemy, vfx, audio, npcTargets, isNight, onNpcDamaged}
     this.enemies = [];
     this.hash = new SpatialHash(64);
     this.projectiles = makePool(300, () => ({ x: 0, y: 0, vx: 0, vy: 0, dmg: 0, life: 0, from: 'turret', element: 'arcane', r: 3, sprite: null }));
@@ -171,6 +173,7 @@ export class Combat {
     const spot = spots[Math.floor(this.rng() * spots.length)];
     const roster = [spot.biome.enemy, spot.biome.enemy, spot.biome.enemy];
     if (spot.biome.id === 'meadow') roster.push('sprout');
+    if (Number(timeOfDay) >= 0.56 || Number(timeOfDay) < 0.06) roster.push('shade', 'wisp'); // night-only kinds join after dark
     const rare = { meadow: 'witch', badlands: 'anomaly', tundra: 'scorpion', mire: 'wolf', void: 'witch' };
     if (worldTier >= 2) roster.push(rare[spot.biome.id]);
     let kind = roster[Math.floor(this.rng() * roster.length)];
@@ -178,7 +181,7 @@ export class Combat {
     const night = Number(timeOfDay) >= 0.65 || Number(timeOfDay) < 0.2;
     const eliteChance = Math.min(0.28, 0.06 + Math.max(0, worldTier - 1) * 0.035 + (night ? 0.06 : 0));
     const enemy = this.spawnEnemy(kind, spot.x, spot.y, { worldTier, biome: spot.biome, elite: kind === 'kingslime' ? false : this.rng() < eliteChance });
-    this.spawnCooldown = SPAWN_LIMITS.playerCooldown * (0.8 + this.rng() * 0.5);
+    this.spawnCooldown = SPAWN_LIMITS.playerCooldown * 1.176 * (0.8 + this.rng() * 0.5); // v2.12: 15% fewer spawns
     this.lastDirectorPos = { x: px, y: py };
     return enemy;
   }
@@ -186,6 +189,11 @@ export class Combat {
     if (this.boss) return this.boss;
     if (kind === 'kingslime') { const alive = this.enemies.find(e => e.kind === 'kingslime' && e.hp > 0); if (alive) return alive; }
     return this.spawnEnemy(kind, px + 150, py - 60, { worldTier, boss: true });
+  }
+
+  _hitTarget(e, tgt, dmg, fromX, meta) {
+    if (tgt === this._lastPlayer) this.hooks.onPlayerDamaged(dmg, fromX, meta);
+    else if (this.hooks.onNpcDamaged) this.hooks.onNpcDamaged(tgt, dmg, e);
   }
 
   fireProjectile(x, y, tx, ty, dmg, from, element = 'arcane', speed = 230, sprite = null) {
@@ -268,6 +276,16 @@ export class Combat {
 
   update(dt, ctx) {
     const { player, vfx, audio, isBlocked } = ctx;
+    this._lastPlayer = player;
+    // night-only kinds dissolve at dawn (they belong to the dark)
+    if (this.hooks.isNight && !this.hooks.isNight()) {
+      let faded = false;
+      for (const e of this.enemies) if (e.hp > 0 && ENEMY_DEFS[e.kind] && ENEMY_DEFS[e.kind].nightOnly) {
+        e.hp = 0; e.nightFade = true; faded = true;
+        if (vfx) vfx.burst(e.x, e.y, '#8a7ae0', 10, 2);
+      }
+      if (faded) this.enemies = this.enemies.filter(e => !e.nightFade);
+    }
     this.spawnCooldown = Math.max(0, this.spawnCooldown - dt);
     this.kingCd = Math.max(0, this.kingCd - dt);
     this.lastPlayerPos = { x: player.x, y: player.y };
@@ -292,7 +310,22 @@ export class Combat {
           if (e.hp <= 0) continue;
         }
       }
-      const dx = player.x - e.x, dy = player.y - e.y;
+      // monsters menace villagers too: the nearest villager inside
+      // aggro range becomes the target when she is closer than the
+      // player (or nearly as close) — guardians exist to stop this
+      let tgt = player, tv = null;
+      if (this.hooks.npcTargets && !e.boss && !e.guardian) {
+        const npcs = this.hooks.npcTargets();
+        let bd = 1e9;
+        for (const v of npcs) {
+          if (v.hp === undefined || v.hp <= 0 || v.indoors) continue;
+          const dd = Math.hypot(v.x - e.x, v.y - e.y);
+          if (dd < bd) { bd = dd; tv = v; }
+        }
+        if (tv && bd < 150 && bd < Math.hypot(player.x - e.x, player.y - e.y) + 30) tgt = tv;
+      }
+      e.focusV = tgt === player ? null : tv;
+      const dx = tgt.x - e.x, dy = tgt.y - e.y;
       const dist = Math.hypot(dx, dy) || 1;
       // Species skill: a ground/targeted warning, active strike, then recovery.
       // The marked area/direction is the counter window; matching element can interrupt.
@@ -400,8 +433,8 @@ export class Combat {
             e.attackCd = 0.4;
           } else if (!e.boss && !e.skill.dash) {
             e.attackCd = 0.9;
-            this.hooks.onPlayerDamaged(e.dmg, e.x);
-            if (vfx) vfx.burst(player.x, player.y, '#ff6b6b', 6, 2);
+            this._hitTarget(e, tgt, e.dmg, e.x);
+            if (vfx) vfx.burst(tgt.x, tgt.y, '#ff6b6b', 6, 2);
           }
         }
         if (e.ranged && dist < e.ranged && e.shootCd <= 0) {
@@ -410,7 +443,7 @@ export class Combat {
             e.shootCd = 0.4;
           } else if (!e.boss && e.kind !== 'sprout') {
             e.shootCd = 2.1;
-            this.fireProjectile(e.x, e.y - 6, player.x, player.y - 6, e.dmg, 'enemy', e.kind === 'anomaly' ? 'void' : 'nature', 165, e.kind === 'anomaly' ? null : 'hex_orb');
+            this.fireProjectile(e.x, e.y - 6, tgt.x, tgt.y - 6, e.dmg, 'enemy', e.kind === 'anomaly' ? 'void' : 'nature', 165, e.kind === 'anomaly' ? null : 'hex_orb');
             if (audio) audio.playSFX('turret', Math.max(-1, Math.min(1, (e.x - player.x) / 220)));
           }
         }
@@ -453,6 +486,15 @@ export class Combat {
       if (p.from === 'enemy') {
         if (Math.hypot(p.x - player.x, p.y - (player.y - 6)) < 10) {
           p.active = false; this.hooks.onPlayerDamaged(p.dmg, p.x);
+        } else if (this.hooks.npcTargets) {
+          for (const v of this.hooks.npcTargets()) {
+            if (v.hp === undefined || v.hp <= 0 || v.indoors) continue;
+            if (Math.hypot(p.x - v.x, p.y - (v.y - 6)) < 11 + p.r) {
+              p.active = false;
+              if (this.hooks.onNpcDamaged) this.hooks.onNpcDamaged(v, p.dmg, null);
+              break;
+            }
+          }
         }
       } else {
         const near = this.hash.query(p.x, p.y, 26, []);
