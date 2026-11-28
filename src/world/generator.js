@@ -212,7 +212,8 @@ export function nodeAt(tx, ty) {
   const s = hash2(tx, ty, 60606);
   if (s > 0.99965) return 'altar';
   if (s > 0.9993) return 'shrine';
-  if (s > 0.9986) return 'waystone';
+  // (v2.13: no wild waystones — a waystone exists only in a village,
+  // exactly one per village, at its plaza.)
   if (s > 0.9978) return 'chest';
   return null;
 }

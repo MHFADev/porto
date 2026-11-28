@@ -9,6 +9,7 @@ import { SKILL_DEFS, CONSTELLATION, xpForLevel, worldRankName, masteryRank } fro
 import { ABILITY_DEFS, ABILITY_NODES } from '../systems/abilities.js';
 import { biomeAt, isWater, TILE, CHUNK, groundAt, nodeAt, settlementAt } from '../world/generator.js';
 import { caveEntranceAt } from '../world/caves.js';
+import { villageWaystone } from '../world/villages.js';
 import { portraitPath } from '../art/aiIcons.js';
 import { t } from '../i18n.js';
 import { HOTBAR_SLOTS, INVENTORY_SLOT_LIMIT } from '../systems/inventory.js';
@@ -419,7 +420,9 @@ export class HUD {
     const tabsEl = $('panel-tabs');
     if (this.special) {
       tabsEl.innerHTML = '';
-      $('panel-title').textContent = this.special.kind === 'shop' ? 'WANDERING MERCHANT' : this.special.kind === 'chest' ? 'STORAGE CHEST' : 'WAYSTONE TRAVEL';
+      $('panel-title').textContent = this.special.kind === 'shop'
+        ? ((this.special.data && this.special.data.def) ? this.special.data.def.name.toUpperCase() + ' — ' + (this.special.data.def.title || 'SHOP').toUpperCase() : 'WANDERING MERCHANT')
+        : this.special.kind === 'chest' ? 'STORAGE CHEST' : 'WAYSTONE TRAVEL';
       $('panel-body').innerHTML = this.special.kind === 'shop' ? this._shopHTML(S) : this.special.kind === 'chest' ? this._chestHTML(S) : this._travelHTML(S);
     } else {
       const tabs = [['bag', 'BAG & GEAR'], ['craft', 'CRAFT'], ['skills', 'MASTERY'], ['abilities', 'ABILITIES'], ['build', 'BUILD'], ['bounties', 'BOUNTIES'], ['stars', 'ASCENSION'], ['map', 'MAP']];
@@ -690,7 +693,7 @@ export class HUD {
   _travelHTML(S) {
     const stones = S.buildings.waystones();
     const here = (this.special && this.special.data && this.special.data.key) ? this.special.data : null;
-    let html = '<div class="note">Fast travel between the spawn meadow, your set point, discovered villages and your placed Waystones. (A short sponsor break may play on travel.)</div>';
+    let html = '<div class="note">Fast travel between the spawn meadow, your set point and discovered villages. There is exactly one waystone in the world for each village — this one. (A short sponsor break may play on travel.)</div>';
     if (here) html += `<div class="row"><div class="grow"><span class="nm">${here.name}</span><div class="sub">You are here · set this village as your spawn point</div></div><button class="px-btn small-btn" data-setpoint="${here.key}">SET POINT</button></div>`;
     html += `<div class="row"><div class="grow"><span class="nm">Spawn Meadow</span><div class="sub">Where your journey began</div></div><button class="px-btn small-btn" data-travel="-1">TRAVEL</button></div>`;
     if (S.setPoint) html += `<div class="row"><div class="grow"><span class="nm">⚑ ${S.setPoint.name}</span><div class="sub">Your set point — you revive here</div></div><button class="px-btn small-btn" data-travel="point">TRAVEL</button></div>`;
@@ -705,7 +708,7 @@ export class HUD {
         return `<div class="row"><div class="grow"><span class="nm">${ws.name}</span><div class="sub">${ws.biome} village${isHere ? ' · you are here' : ''}</div></div>${isHere ? '' : `<button class="px-btn small-btn" data-travel="v:${key}">TRAVEL</button>`}</div>`;
       }).join('');
     }
-    if (stones.length) html += '<h3 class="px-h">YOUR WAYSTONES</h3>' + stones.map((b, i) => `<div class="row"><div class="grow"><span class="nm">Waystone ${i + 1}</span><div class="sub">tile ${b.tx}, ${b.ty}</div></div><button class="px-btn small-btn" data-travel="${b.id}">TRAVEL</button></div>`).join('');
+    if (stones.length) html += '<h3 class="px-h">OLD WAYSTONES</h3>' + stones.map((b, i) => `<div class="row"><div class="grow"><span class="nm">Waystone ${i + 1}</span><div class="sub">tile ${b.tx}, ${b.ty}</div></div><button class="px-btn small-btn" data-travel="${b.id}">TRAVEL</button></div>`).join('');
     return html;
   }
 }

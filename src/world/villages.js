@@ -95,6 +95,16 @@ export function villageLights(cx, cy) {
       out.push({ kind: 'torch', x: b.x - 22, y: b.y + 4, r: 30, seed: rng() * 9 });
     }
   }
+  // never stand a light in water: spiral each one to the nearest dry tile
+  const dry = (x, y) => {
+    if (!isWater(Math.floor(x / 16), Math.floor(y / 16))) return { x, y };
+    for (let r = 8; r <= 40; r += 8) for (let a = 0; a < 8; a++) {
+      const nx = x + Math.cos(a * Math.PI / 4) * r, ny = y + Math.sin(a * Math.PI / 4) * r;
+      if (!isWater(Math.floor(nx / 16), Math.floor(ny / 16))) return { x: nx, y: ny };
+    }
+    return null;
+  };
+  out = out.map(L => { const d = dry(L.x, L.y); return d ? { ...L, x: d.x, y: d.y } : null; }).filter(Boolean);
   if (_lightsCache.size > 60) _lightsCache.clear();
   _lightsCache.set(key, out);
   return out;

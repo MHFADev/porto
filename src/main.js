@@ -156,9 +156,9 @@ class Game {
       player: this.player, skills: this.skills, ascension: this.ascension, inventory: this.inventory,
       bounties: this.bounties, buildings: this.buildings, stats: this.stats,
       timeOfDay: this.timeOfDay, time: this.time, weatherLabel: this.weatherLabel,
-      boss: this.combat.boss, sdkHasAdblock: this.bridge.hasAdblock, buildSelection: this.buildSelection,
+      boss: (this.combat.boss && Math.hypot(this.combat.boss.x - this.player.x, this.combat.boss.y - this.player.y) < 460) ? this.combat.boss : null, sdkHasAdblock: this.bridge.hasAdblock, buildSelection: this.buildSelection,
       abilities: this.abilities, merchant: this.merchant, mouse: this.mouse,
-      coords: { x: Math.floor(this.player.x / TILE), y: Math.floor(this.player.y / TILE), z: isDepth() ? -18 : altitudeAt(Math.floor(this.player.x / TILE), Math.floor(this.player.y / TILE)) },
+      coords: isDepth() ? { x: depthInfo().ax, y: depthInfo().ay, z: -18 } : { x: Math.floor(this.player.x / TILE), y: Math.floor(this.player.y / TILE), z: altitudeAt(Math.floor(this.player.x / TILE), Math.floor(this.player.y / TILE)) },
       inCave: isDepth(), villagesFound: this.villagesFound, setPoint: this.setPoint,
     };
   }
@@ -330,7 +330,7 @@ class Game {
     $('btn-music').classList.toggle('off', this.audio.musicMuted);
     $('btn-sfx').classList.toggle('off', this.audio.sfxMuted);
     $('btn-mute').classList.toggle('off', this.audio.muted);
-    $('btn-pause').addEventListener('click', () => this.togglePauseScreen());
+    $('btn-pause').addEventListener('click', () => { if (this.hud.panel) this.hud.closePanel(); else this.togglePauseScreen(); });
     $('btn-resume').addEventListener('click', () => this.togglePauseScreen(false));
     $('btn-save-export').addEventListener('click', () => {
       const box = $('save-code-box');
@@ -724,15 +724,15 @@ class Game {
       const ent = caveEntranceNear(p.x, p.y, 30);
       if (ent) return { kind: 'caveEnter', ent, label: '[E] Enter the cave' };
     }
+    const vws0 = villageWaystoneNear(p.x, p.y, 30);
+    if (vws0) return { kind: 'villageStone', ws: vws0, label: '[E] Waystone — ' + vws0.name };
     const m = this.merchant;
     if (Math.hypot(m.x - p.x, m.y - p.y) < 30) return { kind: 'merchant', label: '[E] Trade with Merchant' };
     const vg = this.villagers.nearest(p.x, p.y, 28);
     if (vg) return { kind: 'villager', v: vg, label: '[E] Talk to ' + vg.name };
     const tr = this.traders.nearest(p.x, p.y, 30);
     if (tr) return { kind: 'trader', trader: tr, label: '[E] Trade — ' + tr.def.title };
-    const vws = villageWaystoneNear(p.x, p.y, 30);
-    if (vws) return { kind: 'villageStone', ws: vws, label: '[E] Waystone — ' + vws.name };
-    const b = this.buildings.buildings.find((bb) => Math.hypot(bb.x - p.x, bb.y - p.y) < 26 && ['chest', 'campfire', 'waystone'].includes(bb.type));
+    const b = this.buildings.buildings.find((bb) => Math.hypot(bb.x - p.x, bb.y - p.y) < 26 && ['chest', 'campfire'].includes(bb.type));
     if (b) return { kind: 'building', b, label: b.type === 'chest' ? '[E] Open Chest' : b.type === 'campfire' ? '[E] Rest until morning (skip night)' : '[E] Waystone Travel' };
     const node = this.chunks.nodeAtWorld(p.x, p.y, 28);
     if (node) {

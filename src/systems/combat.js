@@ -177,6 +177,13 @@ export class Combat {
     const rare = { meadow: 'witch', badlands: 'anomaly', tundra: 'scorpion', mire: 'wolf', void: 'witch' };
     if (worldTier >= 2) roster.push(rare[spot.biome.id]);
     let kind = roster[Math.floor(this.rng() * roster.length)];
+    // after dark, thin out the biome common so the night folk actually
+    // show up: if commons already crowd the night, reroll into the dark
+    const isNightNow = Number(timeOfDay) >= 0.56 || Number(timeOfDay) < 0.06;
+    if (isNightNow && kind === spot.biome.enemy) {
+      const commons = this.enemies.filter(e => e.kind === kind && e.hp > 0).length;
+      if (commons >= 7) kind = this.rng() < 0.5 ? 'shade' : 'wisp';
+    }
     if (kind === 'slime' && spot.biome.id === 'meadow' && this.kingRollOk()) kind = 'kingslime';
     const night = Number(timeOfDay) >= 0.65 || Number(timeOfDay) < 0.2;
     const eliteChance = Math.min(0.28, 0.06 + Math.max(0, worldTier - 1) * 0.035 + (night ? 0.06 : 0));

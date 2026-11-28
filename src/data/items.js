@@ -183,7 +183,7 @@ export const BUILD_DEFS = {
   flameturret:{ name: 'Flame Turret', icon: 'flameturret0', cost: { gold_bar: 2, scorpion_shell: 3 }, desc: 'Burns monsters near your base.', light: 48, machine: 'turret', radius: 4, rate: 0.9, damage: 18, sfx: 'meteor' },
   waystone: { name: 'Waystone', icon: 'waystone0', cost: { stone: 12, crystal: 3 }, desc: 'Fast-travel anchor. Interact to travel.', light: 58 },
 };
-export const BUILD_ORDER = ['floor', 'wall', 'chest', 'torch', 'campfire', 'quarry', 'lumberbot', 'smelter', 'cauldron', 'tesla', 'flameturret', 'waystone'];
+export const BUILD_ORDER = ['floor', 'wall', 'chest', 'torch', 'campfire', 'quarry', 'lumberbot', 'smelter', 'cauldron', 'tesla', 'flameturret']; // v2.13: waystone is village-only, not buildable
 
 export const SHOP_STOCK = [
   { item: 'potion_hp', price: 30, cur: 'gold' },

@@ -999,7 +999,7 @@ export class Renderer {
     this._castShadow(img, g.x, g.y + 8, camX, camY, dw, dh);
     this.ctx.drawImage(img, sx, sy, dw, dh);
     // gold nameplate: name + GUARDIAN
-    const label = g.name.toUpperCase() + ' · GUARDIAN';
+    const label = g.name.toUpperCase() + ' - GUARDIAN';
     drawPixelText(this.ctx, label, Math.round(g.x - camX), Math.round(g.y - dh - 13 - camY), { scale: 1, color: '#ffd24d', align: 'center' });
     if (g.hp < g.maxHp) {
       const bx = Math.round(g.x - 16 - camX), by = Math.round(g.y - dh - 9 - camY);
