@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#120e16">
+<title>Aetheria Pixels: Endless Wilds</title>
+<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Silkscreen:wght@400;700&family=VT323&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="game-root">
+  <canvas id="game-canvas" width="480" height="270"></canvas>
+
+  <!-- Loading / Title overlay -->
+  <div id="title-screen" class="overlay-screen">
+    <canvas id="title-canvas"></canvas>
+    <div class="title-box">
+      <img class="title-emblem" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAFPElEQVR42u2bT4hNcRTH38ZCifwb0yxeQ8kkUZSwEI01FpINWcwGCyKKlGI7KykxVkpNs7SyI/m/kihlYWUklExmofjp3JzX95455/fn/nnvNvNune4z3nv39/2c7zm/3+/OnVarf/TmeH7dDWrnBQfh7KkrbkGJx4yTeDoQwoKB8V90mwDQecE4ATMvj3kLQYqC2lcdMC8gaF1+dP1AJhbPdMifz5tZQor9casVFfJzlpMam3EevBQ2+/VpFr8+3jHDPdoxB4jPGU0Tn8s0CubXEsCT++OdeDE55n6/OW0CAWcMNrHG21K4FCzFX7vp3ImL0yYAes2BIBBCT2FIu0vhUvDwmp25IAAPvzg3tGJbJ+jnGgAJAsuip7VuZZ3Fo+CXE8+yGD94LxP/c/ZPBoBccGbPDbd5+JDbNXI09xkNgCyLrjsBxYeEo2gpng4CcHdqOoPAAOg9dEYYKF66oStO0DIfI5xFY0gAJL61/EMOAEKQIDQ3dMUJKP7zW6eKR+E+8d9n8gDYBShaC+kGDUJXxHNo4tHuGgASjwBYPLkgJJ5DAqjVCXKqI9E+8b5gAJ++/c05YMuoH4CcQRACN8Sx7fkpsjbxOL2liC8KgK4hzwiBAYgpslIIc+b5VPHc3FIB+MRzsHhrsVTLlFdEPJ2rcoCEQd+DpVBZL5DipfVjRGPEAvCJRvErl6zLvoMDS6EUBF/th8T7IBRtglbmCYB0QGUNMdT4UjIfAkDiKWIzjwAoFi9aZm6lK6n9WOuHIBAAEo8AOPvsABYrM281QXYBN0SKqbESvUDaX+7oimQeAbx653IAWDwthWMzLx3ALkDxpcoAHRADIBWC5gDaDqcshBACiWcApR1gdX+62O7Jw2qERGt9QAKwHKCFNQ4sg0J7BK37Y/bpIrdfT7iTj891Lrpq78aozMcAiBEvx8FjoXFoLkguA5/9+UIYKdlPcUAotLFofaCUAzQAZezvA8A9IEa8NZbKGqF0AO3B2XYYqRD4XqAFIEW8NZbaHcA1N3JhX6UlkALAGkslDtB6ADmAp0CsvVTx7AAKuQ5IAcBzP44Fp8JKHcD34MpOg9zgSHxr9UwpANY4CACJr6wH4E1I3zQoxcb+HjA2tMxb0yCKL+0AvA2dMg3K8sFekvJvuj6JkMteaX8sAxRfuAcgBM0FoRLAlViZ4Gxq4muzv9YIrTLAUpDrdt6Xlw3L/liKaH+tARaFYDpAWo9LIbaJXT2w1bkN+7Og1zG7PZ/1LQCV3A/gPsA3Hn2dOBYACZ+9dLkDIWbK81lfa35VOCAHgUHIMsBVWCwEFk5xrDUUnXnrmr7uX8k9Qc0FbEW0ZGoJkPhNSweS7S8XQFr2q7gnOAeCLAPLljEAHowfd0fWtnMANNEh61cy9cWWAboBAWizQgwAOjMAn3ir67v356uvfR8EnhW0UsAIuYGEs3iKmKzLa5B4jsIrvyLPBcjfyoacICHQe1G8BsD3Xdj1LfG1PCeAvUDrCdYcLTs279kx5P/zZ7S53mp6peb91IaINx4ZCN6hlXWLWaTXfL+R1/os2PoMNjyf+K48K6Q9BIm7Nhqk5QbOPq8seb2PLrCyrnV7TXztj8lICLz8lG5gEDx4FIe/w6OwBIey3lXxlhNoECFHSBhyo6SJDgmvteaLPh7LbpBbWgqE4Qt+v0+8fGy2EU+MohtQRErEbI/lPN9z8dpjswiCB15WuPbUeFMfmW+jIziK3iBp1FPiRRwhnRGb6cb/nUAIguWMiPNgY2q8hr8rKHTuH/2jf/SPOo5/f/pcZ8Ik3e8AAAAASUVORK5CYII=" alt="Aetheria emblem">
+      <div class="title-kicker">SEASON 01 &nbsp;•&nbsp; 128-BIT PIXEL FANTASY &nbsp;•&nbsp; THE WILDS REMEMBER</div>
+      <div class="title-logo">AETHERIA<span>PIXELS</span></div>
+      <div class="title-sub" data-i18n="titleSub">ENDLESS WILDS &mdash; a pixel sandbox survival RPG</div>
+      <div id="loading-bar-wrap"><div id="loading-bar"></div></div>
+      <div id="loading-text">Baking pixel sprites...</div>
+      <button id="btn-start" class="px-btn big" disabled data-i18n="loading">LOADING</button>
+      <a class="px-btn donate-btn" href="https://saweria.co/MHFADev" target="_blank" rel="noopener noreferrer" data-i18n="donate" data-i18n-aria="donateAria">SUPPORT THE DEVELOPER</a>
+      <div class="title-controls">
+        <span><b>WASD / Arrows</b> <span data-i18n="controlsMove">move</span></span><span><b>M</b> map</span><span><b>J / Click</b> <span data-i18n="controlsAttack">attack &amp; gather</span></span>
+        <span><b>K / Shift</b> <span data-i18n="controlsDash">dash</span></span><span><b>E</b> <span data-i18n="controlsInteract">interact</span></span><span><b>F</b> <span data-i18n="controlsFish">fish at water</span></span>
+        <span><b>I</b> <span data-i18n="controlsBag">bag</span></span><span><b>C</b> <span data-i18n="controlsCraft">craft</span></span><span><b>B</b> <span data-i18n="controlsBuild">build</span></span><span><b>Q</b> <span data-i18n="controlsBounties">bounties</span></span><span><b>L</b> <span data-i18n="controlsAbilities">abilities</span></span>
+        <span><b>Space</b> <span data-i18n="controlsWhirlwind">whirlwind</span></span><span><b>R</b> <span data-i18n="controlsMeteor">meteor</span></span><span><b>T</b> <span data-i18n="controlsChainNova">chain nova</span></span><span><b>G</b> <span data-i18n="controlsBlessing">blessing</span></span><span><b>H</b> <span data-i18n="controlsSeismic">seismic slam</span></span>
+      </div>
+      <div class="title-note" data-i18n="saveNote">Progress auto-saves in your browser. No account needed.</div>
+    </div>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div id="hud-top-left">
+      <div id="portrait"></div>
+      <div id="vitals">
+        <div class="bar-row"><img class="bar-icon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAmElEQVR42mNgoCZwYFf/j4wJiWNo/sdgjoJhGrCJY9X8df8BMP5/4QaKBpj4185J2A1BNgAEQArhGKZ5/4H/f7zT/scxKIAx3AC4ZmRN6AZA2SB1MANQXIHsT5At2PA6BgO4ZhQXIBsAUgTC6Iaha8YwAJ8hRGnGZwhepxMyBDnUidKMLVGRrBnZALJsx2YIyZrRMxEDLQEAkmke3+oiHJoAAAAASUVORK5CYII=" alt="HP"><div class="bar hp-bar"><div id="hp-ghost"></div><div id="hp-fill"></div><span id="hp-text"></span></div></div>
+        <div class="bar-row"><img class="bar-icon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAl0lEQVR42mNgwAN4xAL+xyZW/2cgB4A0i7f//3/i2TfSDYFpnnn5G9gAEJ8sm2EGgPhEGYKsGYRT9/6F0wQNQdcMAsgGEDQE2d8wDeguYHA/iNsQmAEgjG4AWLN0NhgT5Q1kV5BlALoLQE4nyQBkQ8AGEKMZmytgsUKWAbBQJ9kAZENAmmAGkJScYYaAMElJGRsA5UR8mgEgmSN+wuqAfgAAAABJRU5ErkJggg==" alt="XP"><div class="bar xp-bar"><div id="xp-fill"></div><span id="xp-text"></span></div></div>
+        <div id="currencies">
+          <span class="cur gold"><img class="cur-ico" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAjklEQVR42mNgoAVwVhX7jw0Trfn/Gj6smKAhMM3fXh9FxXcmEzYEWTMIIGtGNgCrIThthhrw52wMGIPU7MhjwDQEqwEgm18fxdCcYgbB2A2AOheOkQxA1kyUASBN4PCA+psoA5Cdi2wAumacBoAUwgIJFibYNGMYgM0QbJpwakY3hCzNxBhCUn4gOzORCgCfxW3aVoTLTwAAAABJRU5ErkJggg==" alt="gold"><span id="cur-gold">0</span></span>
+          <span class="cur gem"><img class="cur-ico" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAArElEQVR42mNgoCXgUfL9D8Jka+a78B+MSTIEZitI49GP3/5PefsNbghBg2AaQQCkGYRjP/wBY4KuQbYVhkG2gzTDaJhBILUxadX/UTQja0TGIE245OCGwGyH2YINg+QZynf+ZzBMAWMMr8AMQXYuuv9xaibaAKgL8BqArpEo56MnHGRbQWywZkIGoBsCUww2AMrGqxnZAGQNJBmAnJRhGGQAMp/kTGWSWodXEwCcL2pB3627mQAAAABJRU5ErkJggg==" alt="gems"><span id="cur-gem">0</span></span>
+          <span class="cur dust"><img class="cur-ico" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAeUlEQVR42mNgoCUwZS/8D8Jka14S9B+MyTIEZoAXw7IBMACm+cHen//Pzv5LnDdgAQbT/O72z/8gADIA2RCsAYscYDCbYbYjG4CMUQxB9i8II2sE4RKGP2AMk8caLuhegGFkjTi9gC8NwAwgOyYGJh1QxQCKMxOxAAB94NpUwhRyCgAAAABJRU5ErkJggg==" alt="dust"><span id="cur-dust">0</span></span>
+          <span class="cur rep"><img class="cur-ico" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAmElEQVR42mNgoCZwYFf/j4wJiWNo/sdgjoJhGrCJY9X8df8BMP5/4QaKBpj4185J2A1BNgAEQArhGKZ5/4H/f7zT/scxKIAx3AC4ZmRN6AZA2SB1MANQXIHsT5At2PA6BgO4ZhQXIBsAUgTC6Iaha8YwAJ8hRGnGZwhepxMyBDnUidKMLVGRrBnZALJsx2YIyZrRMxEDLQEAkmke3+oiHJoAAAAASUVORK5CYII=" alt="rep"><span id="cur-rep">0</span></span>
+        </div>
+      </div>
+    </div>
+
+    <div id="hud-top-center">
+      <div id="biome-banner"></div>
+      <div id="clock-widget"><span id="clock-icon">&#9728;</span><span id="clock-text">Day 1</span><span id="weather-text"></span></div>
+      <div id="dial-track"><div id="dial-marker">&#9728;</div></div>
+      <div id="buff-tray"></div>
+    </div>
+
+    <div id="hud-top-right">
+      <a class="px-icon-btn donate-icon" href="https://saweria.co/MHFADev" target="_blank" rel="noopener noreferrer" data-i18n="donateShort" data-i18n-aria="donateAria">DONATE</a>
+      <button id="btn-music" class="px-icon-btn" title="Music on/off"><img class="btn-ico" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAeElEQVR42mNgoBcoSkr5j4xJ1vD/5Q4UjNcQbBooNgDdNUQZgM3PJBtAihxORTXsiv+RMUkGgDT8fXsMBWM1AJstMM2/v79AwTA5FM3YbMFlwBkGEewGYLMFJgfSBMMomnEZgKwQ3XsYgYbNFqw24QPotpCkmRIAAM87XPextsnQAAAAAElFTkSuQmCC" alt="music"></button>
+      <button id="btn-sfx" class="px-icon-btn" title="SFX on/off"><img class="btn-ico" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAfklEQVR42mNgGPSghl3xP7pYUVLKf6I1/3177D+yISDN/1/u+E/QEJjmMwwicANAmnAaAFKEjEGaf39/ATcAWSOGITANyBikGdkAdOdjNQCmCRnjMgDGJskAbK7ACDAYJskFxAQi3jAgJhrxxgKxCYkkzbiSMskGYAMUaUYHACLrPGhm3/BPAAAAAElFTkSuQmCC" alt="sfx"></button>
+      <button id="btn-mute" class="px-icon-btn" title="Mute all"><img class="btn-ico" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAb0lEQVR42mNgGPRAQ97qP0Wad204/J8sQ2CajXWc4AYUGbuhGITCBylCxiDNj+88ghsAUvw/O/s/TBOMj2IbMgZpRjYAWRO6YQzINqJjqhqAbgjWAINhklxATCASNIBQNOKNBWITEt50QJOkTBcAAAnI8dGSuBcaAAAAAElFTkSuQmCC" alt="mute"></button>
+      <button id="btn-pause" class="px-icon-btn" title="Pause (Esc)"><img class="btn-ico" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAM0lEQVR42mNgGHSghl3xPwgTEsOp+e/bY2AM04BNjKABZxhEMAxAFhs1YHgbQHFKHJoAAEMAr6F6ReaNAAAAAElFTkSuQmCC" alt="pause"></button>
+    </div>
+
+    <div id="goal-tracker"></div>
+    <canvas id="minimap" width="120" height="120"></canvas>
+    <div id="coords"></div>
+
+    <div id="ability-bar"></div>
+    <div id="hotbar"></div>
+    <div id="interact-prompt" class="hidden"></div>
+    <div id="boss-bar" class="hidden"><img id="boss-portrait" alt="Boss"><div class="boss-main"><div id="boss-name"></div><div class="bar boss"><div id="boss-fill"></div></div></div></div>
+    <div id="toast-stack"></div>
+    <div id="aim-reticle" class="hidden"><i></i><b></b></div>
+    <div id="fishing-ui" class="hidden">
+      <div class="fish-title">FISHING &mdash; tap E / J when the marker is in the green!</div>
+      <div id="fish-track"><div id="fish-zone"></div><div id="fish-marker"></div></div>
+    </div>
+
+    <!-- Touch controls -->
+    <div id="touch-controls" class="hidden">
+      <div id="joystick"><div id="joystick-knob"></div></div>
+      <div id="touch-buttons">
+        <button id="tbtn-attack" class="tbtn">ATK</button>
+        <button id="tbtn-dash" class="tbtn">DASH</button>
+        <button id="tbtn-interact" class="tbtn">USE</button>
+        <button id="tbtn-fish" class="tbtn">FISH</button>
+        <button id="tbtn-bag" class="tbtn">BAG</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Generic panel -->
+  <div id="panel-backdrop" class="hidden">
+    <div id="panel">
+      <div id="panel-tabs"></div>
+      <div id="panel-header"><span id="panel-title"></span><button id="panel-close" class="px-icon-btn"><img class="btn-ico" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAASElEQVR42mNgGFSgKCnlPwiTJQ+S+P9yBxhjU0RIHq8iojTjUkySZmyGkKyZLGdT1QUUhQFFsUBxOoApIJQSCbqCmDAaXBkQAJtW2vWgejwAAAAAAElFTkSuQmCC" alt="close"></button></div>
+      <div id="panel-body"></div>
+    </div>
+  </div>
+
+  <div id="pause-screen" class="overlay-screen hidden">
+    <div class="title-box small">
+      <div class="title-logo small-logo" data-i18n="paused">PAUSED</div>
+      <button id="btn-resume" class="px-btn big" data-i18n="resume">RESUME</button>
+      <button id="btn-save-export" class="px-btn" data-i18n="exportSave">EXPORT SAVE CODE</button>
+      <button id="btn-save-import" class="px-btn" data-i18n="importSave">IMPORT SAVE CODE</button>
+      <button id="btn-new-game" class="px-btn danger" data-i18n="newGame">NEW GAME (WIPE SAVE)</button>
+      <a class="px-btn donate-btn" href="https://saweria.co/MHFADev" target="_blank" rel="noopener noreferrer" data-i18n="donate" data-i18n-aria="donateAria">SUPPORT THE DEVELOPER</a>
+      <textarea id="save-code-box" class="hidden" spellcheck="false" placeholder="Save code appears / paste here"></textarea>
+      <button id="btn-save-apply" class="px-btn hidden">APPLY IMPORTED CODE</button>
+    </div>
+  </div>
+
+  <div id="death-screen" class="overlay-screen hidden">
+    <div class="title-box small">
+      <div class="title-logo small-logo red" data-i18n="fainted">YOU FAINTED</div>
+      <div class="title-sub" data-i18n="faintedSub">The wilds are unforgiving... but Aetheria is merciful.</div>
+      <button id="btn-revive-free" class="px-btn big" data-i18n="reviveFree">REVIVE AT CAMPFIRE (free)</button>
+      <button id="btn-revive-ad" class="px-btn gold" data-i18n="reviveAd">WATCH AD: PHOENIX REVIVE (full HP + keep buffs)</button>
+    </div>
+  </div>
+</div>
+<script src="assets-data-1.js"></script><script src="atlas-b64-1.js"></script><script src="atlas-b64-2.js"></script><script src="atlas-b64-3.js"></script><script src="boot.js"></script><script type="module" src="src/main.js"></script>
+</body>
+</html>
