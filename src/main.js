@@ -189,6 +189,7 @@ class Game {
     btn.disabled = false;
     btn.textContent = this._hasSave ? t('continueJourney') : t('startAdventure');
     txt.textContent = 'Ready!';
+    $('title-screen').classList.remove('loading');
     btn.addEventListener('click', () => {
       this.audio.unlock();
       this.started = true; this.paused = false;

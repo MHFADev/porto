@@ -15,15 +15,11 @@
   <canvas id="game-canvas" width="480" height="270"></canvas>
 
   <!-- Loading / Title overlay -->
-  <div id="title-screen" class="overlay-screen">
+  <div id="title-screen" class="overlay-screen loading">
     <canvas id="title-canvas"></canvas>
     <div class="title-box">
-      <img class="title-emblem" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAFPElEQVR42u2bT4hNcRTH38ZCifwb0yxeQ8kkUZSwEI01FpINWcwGCyKKlGI7KykxVkpNs7SyI/m/kihlYWUklExmofjp3JzX95455/fn/nnvNvNune4z3nv39/2c7zm/3+/OnVarf/TmeH7dDWrnBQfh7KkrbkGJx4yTeDoQwoKB8V90mwDQecE4ATMvj3kLQYqC2lcdMC8gaF1+dP1AJhbPdMifz5tZQor9casVFfJzlpMam3EevBQ2+/VpFr8+3jHDPdoxB4jPGU0Tn8s0CubXEsCT++OdeDE55n6/OW0CAWcMNrHG21K4FCzFX7vp3ImL0yYAes2BIBBCT2FIu0vhUvDwmp25IAAPvzg3tGJbJ+jnGgAJAsuip7VuZZ3Fo+CXE8+yGD94LxP/c/ZPBoBccGbPDbd5+JDbNXI09xkNgCyLrjsBxYeEo2gpng4CcHdqOoPAAOg9dEYYKF66oStO0DIfI5xFY0gAJL61/EMOAEKQIDQ3dMUJKP7zW6eKR+E+8d9n8gDYBShaC+kGDUJXxHNo4tHuGgASjwBYPLkgJJ5DAqjVCXKqI9E+8b5gAJ++/c05YMuoH4CcQRACN8Sx7fkpsjbxOL2liC8KgK4hzwiBAYgpslIIc+b5VPHc3FIB+MRzsHhrsVTLlFdEPJ2rcoCEQd+DpVBZL5DipfVjRGPEAvCJRvErl6zLvoMDS6EUBF/th8T7IBRtglbmCYB0QGUNMdT4UjIfAkDiKWIzjwAoFi9aZm6lK6n9WOuHIBAAEo8AOPvsABYrM281QXYBN0SKqbESvUDaX+7oimQeAbx653IAWDwthWMzLx3ALkDxpcoAHRADIBWC5gDaDqcshBACiWcApR1gdX+62O7Jw2qERGt9QAKwHKCFNQ4sg0J7BK37Y/bpIrdfT7iTj891Lrpq78aozMcAiBEvx8FjoXFoLkguA5/9+UIYKdlPcUAotLFofaCUAzQAZezvA8A9IEa8NZbKGqF0AO3B2XYYqRD4XqAFIEW8NZbaHcA1N3JhX6UlkALAGkslDtB6ADmAp0CsvVTx7AAKuQ5IAcBzP44Fp8JKHcD34MpOg9zgSHxr9UwpANY4CACJr6wH4E1I3zQoxcb+HjA2tMxb0yCKL+0AvA2dMg3K8sFekvJvuj6JkMteaX8sAxRfuAcgBM0FoRLAlViZ4Gxq4muzv9YIrTLAUpDrdt6Xlw3L/liKaH+tARaFYDpAWo9LIbaJXT2w1bkN+7Og1zG7PZ/1LQCV3A/gPsA3Hn2dOBYACZ+9dLkDIWbK81lfa35VOCAHgUHIMsBVWCwEFk5xrDUUnXnrmr7uX8k9Qc0FbEW0ZGoJkPhNSweS7S8XQFr2q7gnOAeCLAPLljEAHowfd0fWtnMANNEh61cy9cWWAboBAWizQgwAOjMAn3ir67v356uvfR8EnhW0UsAIuYGEs3iKmKzLa5B4jsIrvyLPBcjfyoacICHQe1G8BsD3Xdj1LfG1PCeAvUDrCdYcLTs279kx5P/zZ7S53mp6peb91IaINx4ZCN6hlXWLWaTXfL+R1/os2PoMNjyf+K48K6Q9BIm7Nhqk5QbOPq8seb2PLrCyrnV7TXztj8lICLz8lG5gEDx4FIe/w6OwBIey3lXxlhNoECFHSBhyo6SJDgmvteaLPh7LbpBbWgqE4Qt+v0+8fGy2EU+MohtQRErEbI/lPN9z8dpjswiCB15WuPbUeFMfmW+jIziK3iBp1FPiRRwhnRGb6cb/nUAIguWMiPNgY2q8hr8rKHTuH/2jf/SPOo5/f/pcZ8Ik3e8AAAAASUVORK5CYII=" alt="Aetheria emblem">
-      <div class="title-kicker">SEASON 01 &nbsp;•&nbsp; 128-BIT PIXEL FANTASY &nbsp;•&nbsp; THE WILDS REMEMBER</div>
       <div class="title-logo">AETHERIA<span>PIXELS</span></div>
       <div class="title-sub" data-i18n="titleSub">ENDLESS WILDS &mdash; a pixel sandbox survival RPG</div>
-      <div id="loading-bar-wrap"><div id="loading-bar"></div></div>
-      <div id="loading-text">Baking pixel sprites...</div>
       <button id="btn-start" class="px-btn big" disabled data-i18n="loading">LOADING</button>
       <a class="px-btn donate-btn" href="https://saweria.co/MHFADev" target="_blank" rel="noopener noreferrer" data-i18n="donate" data-i18n-aria="donateAria">SUPPORT THE DEVELOPER</a>
       <div class="title-controls">
@@ -34,6 +30,7 @@
       </div>
       <div class="title-note" data-i18n="saveNote">Progress auto-saves in your browser. No account needed.</div>
     </div>
+    <div id="title-loading"><div id="loading-bar-wrap"><div id="loading-bar"></div></div><div id="loading-text">Baking pixel sprites...</div></div>
   </div>
 
   <!-- HUD -->
