@@ -30,6 +30,10 @@ export class CrazyGamesBridge {
       }
       this.sdk = cg;
       this.enabled = true;
+      // CrazyGames QA forbids external links: hide every off-platform
+      // link (donate buttons) while running on CrazyGames. The same
+      // build keeps them on the standalone site.
+      document.body.classList.add('on-crazygames');
 
       try {
         this.hasAdblock = await this.sdk.ad.hasAdblock();

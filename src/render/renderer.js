@@ -164,7 +164,10 @@ export class Renderer {
     this.lightCanvas = document.createElement('canvas');
     this._drawables = [];
     this.weatherP = [];
-    for (let i = 0; i < 130; i++) this.weatherP.push({ x: Math.random(), y: Math.random(), s: 0.4 + Math.random() * 0.9, ph: Math.random() * 6.28 });
+    // v2.15: weather particles live in WORLD coordinates (spawned around
+    // the camera, recycled to the opposite edge as it moves) so rain and
+    // snow are part of the world, not a screen-space camera overlay.
+    for (let i = 0; i < 130; i++) this.weatherP.push({ wx: 0, wy: 0, s: 0.4 + Math.random() * 0.9, ph: Math.random() * 6.28, seeded: false });
     this.resize();
   }
   resize() {
@@ -1136,25 +1139,34 @@ export class Renderer {
     const { ctx } = this;
     const t = S.time;
     ctx.lineWidth = 1;
+    const dtW = Math.min(0.05, t - (this._lastWeatherT ?? t)); this._lastWeatherT = t;
+    const M = 70; // recycle margin around the viewport, in world px
     for (const p of this.weatherP) {
-      const px = ((p.x * this.viewW + camX * 0.4) % this.viewW);
+      if (!p.seeded) { p.wx = camX + Math.random() * this.viewW; p.wy = camY + Math.random() * this.viewH; p.seeded = true; }
+      // integrate in world space: falls (or rises) through the world
+      if (w === 'rain') { p.wy += 300 * p.s * dtW; p.wx -= 34 * p.s * dtW; }
+      else if (w === 'blizzard') { p.wy += 90 * p.s * dtW; p.wx -= 130 * p.s * dtW; }
+      else if (w === 'snow') { p.wy += 30 * p.s * dtW; p.wx += Math.sin(t + p.ph) * 7 * dtW; }
+      else if (w === 'embers' || w === 'voidstorm') { p.wy -= 34 * p.s * dtW; p.wx += Math.sin(t * 2 + p.ph) * 10 * dtW; }
+      else if (w === 'fireflies') { p.wx += Math.sin(t * 0.6 + p.ph) * 6 * dtW; p.wy += Math.cos(t * 0.8 + p.ph) * 5 * dtW; }
+      // recycle to the opposite side of the camera view
+      if (p.wx < camX - M) p.wx += this.viewW + M * 2; if (p.wx > camX + this.viewW + M) p.wx -= this.viewW + M * 2;
+      if (p.wy < camY - M) p.wy += this.viewH + M * 2; if (p.wy > camY + this.viewH + M) p.wy -= this.viewH + M * 2;
+      const px = p.wx - camX, py = p.wy - camY;
       if (w === 'rain' || w === 'blizzard') {
-        const py = ((p.y * this.viewH + t * (w === 'rain' ? 190 : 60) * p.s) % this.viewH);
         ctx.strokeStyle = w === 'rain' ? 'rgba(140,190,255,0.55)' : 'rgba(255,255,255,0.8)';
         ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px - (w === 'rain' ? 2 : 4), py + (w === 'rain' ? 7 : 3)); ctx.stroke();
       } else if (w === 'snow') {
-        const py = ((p.y * this.viewH + t * 22 * p.s) % this.viewH);
         ctx.fillStyle = 'rgba(255,255,255,0.85)';
-        ctx.fillRect(Math.round(px + Math.sin(t + p.ph) * 3), Math.round(py), 2, 2);
+        ctx.fillRect(Math.round(px), Math.round(py), 2, 2);
       } else if (w === 'embers' || w === 'voidstorm') {
-        const py = ((p.y * this.viewH - t * 26 * p.s) % this.viewH + this.viewH) % this.viewH;
         ctx.fillStyle = w === 'embers' ? 'rgba(255,157,92,0.8)' : 'rgba(199,146,255,0.8)';
-        ctx.fillRect(Math.round(px + Math.sin(t * 2 + p.ph) * 4), Math.round(py), 2, 2);
+        ctx.fillRect(Math.round(px), Math.round(py), 2, 2);
       } else if (w === 'fireflies') {
         if (!S.isNight && S.dayFrac < 0.72) continue;
         const a = 0.35 + 0.6 * Math.abs(Math.sin(t * 1.4 + p.ph));
         ctx.globalAlpha = a; ctx.fillStyle = '#b6ff9d';
-        ctx.fillRect(Math.round(px + Math.sin(t + p.ph) * 6), Math.round((p.y * this.viewH + Math.cos(t * 0.7 + p.ph) * 5)), 2, 2);
+        ctx.fillRect(Math.round(px), Math.round(py), 2, 2);
         ctx.globalAlpha = 1;
       }
     }
@@ -1187,15 +1199,24 @@ export class Renderer {
       const sun = this._sun;
       if (sun && sun.glow > 0.01) {
         // the light body hugs its side of the sky: warm at the sun's
-        // horizon, cool silver where the moon rides
+        // horizon, cool silver where the moon rides. v2.15: the glow is
+        // graded in 4px pixel steps (quantized per pixel, not per tile)
+        // — the old 16px tile quantization drew a visible BOX of seams
+        // across the sky; pixel grain keeps the pixel look seamless.
         const gx = this.viewW / 2 - sun.dirX * this.viewW * 0.52;
         const gy = this.viewH * (sun.isDay ? 0.30 : 0.20);
         const rad = Math.max(this.viewW, this.viewH) * 0.55;
-        const grad = ctx.createRadialGradient(gx, gy, 0, gx, gy, rad);
         const col = sun.isDay ? '255,166,88' : '148,178,255';
-        grad.addColorStop(0, `rgba(${col},${sun.glow.toFixed(3)})`);
-        grad.addColorStop(1, `rgba(${col},0)`);
-        ctx.fillStyle = grad; ctx.fillRect(0, 0, this.viewW, this.viewH);
+        const CELL = 4;
+        for (let y = 0; y < this.viewH; y += CELL) for (let x = 0; x < this.viewW; x += CELL) {
+          const dx = x + CELL / 2 - gx, dy = y + CELL / 2 - gy;
+          const d = Math.sqrt(dx * dx + dy * dy) / rad;
+          if (d >= 1) continue;
+          const a = sun.glow * (1 - d) * (1 - d);
+          if (a < 0.004) continue;
+          ctx.fillStyle = `rgba(${col},${a.toFixed(3)})`;
+          ctx.fillRect(x, y, CELL, CELL);
+        }
       }
     }
     const dark = S.darkness;
@@ -1236,8 +1257,9 @@ export class Renderer {
     for (const L of lights) {
       const sx = Math.round(L.x - camX), sy = Math.round(L.y - camY);
       if (sx < -L.r || sy < -L.r || sx > this.viewW + L.r || sy > this.viewH + L.r) continue;
-      // three hard-edged tiers snap to a 2px grid: a true pixel light pool
-      const tiers = [[1, 0.34], [0.68, 0.55], [0.42, 0.95]];
+      // five feathered tiers snap to a 2px grid: a pixel light pool
+      // whose edge melts into the dark instead of ending on a hard rim
+      const tiers = [[1, 0.20], [0.82, 0.32], [0.64, 0.48], [0.48, 0.68], [0.32, 0.95]];
       for (const [rf, a] of tiers) {
         lctx.fillStyle = `rgba(0,0,0,${a})`;
         lctx.beginPath(); lctx.arc(sx - sx % 2, sy - sy % 2, Math.round(L.r * rf / 2) * 2, 0, 6.29); lctx.fill();

@@ -41,6 +41,42 @@ export class ProceduralAudioEngine {
     this._seed = 987654 + name.length * 131;
   }
 
+  // "Letters to a Distant Land" — the main title theme (owner-supplied
+  // MP3), streamed through the music bus so the music mute/volume
+  // controls govern it too. Browsers gate audio behind a gesture, so it
+  // starts on the first pointer/key interaction; it LOOPS seamlessly.
+  playTitleTheme() {
+    try {
+      if (!this.titleAudio) {
+        const url = (typeof window !== 'undefined' && window.__U) ? window.__U('assets/music/title_theme.mp3') : 'assets/music/title_theme.mp3';
+        const el = new Audio();
+        el.src = url; el.loop = true; el.preload = 'auto';
+        this.titleAudio = el;
+        this.titleSrcNode = null;
+      }
+      // NOTE: no MediaElementSource routing — once an element is routed
+      // into WebAudio, a CORS-tainted source (cross-origin preview hosts
+      // without CORS headers) is silently muted by the browser. Playing
+      // the element directly keeps the theme audible everywhere; the
+      // element's own volume follows the music-mute state instead.
+      this._syncThemeVolume();
+      if (this.titleAudio.paused) { const pr = this.titleAudio.play(); if (pr) pr.catch(() => {}); }
+    } catch { /* theme is a garnish, never a blocker */ }
+  }
+  stopTitleTheme(fadeMs = 600) {
+    const el = this.titleAudio;
+    if (!el || el.paused) return;
+    if (!fadeMs) { el.pause(); return; }
+    const t0 = performance.now(), v0 = el.volume;
+    const tick = () => {
+      const k = Math.min(1, (performance.now() - t0) / fadeMs);
+      el.volume = v0 * (1 - k);
+      if (k < 1 && !el.paused) requestAnimationFrame(tick);
+      else { el.pause(); el.volume = v0; }
+    };
+    requestAnimationFrame(tick);
+  }
+
   unlock() {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -71,7 +107,10 @@ export class ProceduralAudioEngine {
     if (!this.isPlaying) this.startMusic();
   }
 
+  _syncThemeVolume() { if (this.titleAudio) this.titleAudio.volume = (this.muted || this.musicMuted || this.adMuted) ? 0 : 0.55; }
+
   _applyVolumes() {
+    this._syncThemeVolume();
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     const off = this.muted || this.adMuted;

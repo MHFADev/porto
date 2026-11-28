@@ -195,8 +195,13 @@ class Game {
     btn.textContent = this._hasSave ? t('continueJourney') : t('startAdventure');
     txt.textContent = 'Ready!';
     $('title-screen').classList.remove('loading');
+    // the title theme starts on the first interaction (autoplay gate)
+    const kickTheme = () => { this.audio.unlock(); this.audio.playTitleTheme(); };
+    window.addEventListener('pointerdown', kickTheme, { once: true });
+    window.addEventListener('keydown', kickTheme, { once: true });
     btn.addEventListener('click', () => {
       this.audio.unlock();
+      this.audio.stopTitleTheme(700);
       this.started = true; this.paused = false;
       $('title-screen').classList.add('hidden');
       if (this.titleScene) this.titleScene.stop();
