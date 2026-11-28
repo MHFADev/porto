@@ -7,7 +7,7 @@
  * grid - no smoothing, no scaling - so all art shares one pixel size.
  */
 import { ATLAS_SRC, SPRITE_RECTS, ANIMS, VARIANTS, SWAY } from './neoManifest.js';
-import { ANIM_ATLAS_SRC, EXTRA_RECTS, EXTRA_ANIMS, EXTRA_VARIANTS } from './animManifest.js';
+import { ANIM_ATLAS_SRC, EXTRA_RECTS, EXTRA_ANIMS, EXTRA_VARIANTS, SWAY_ANIM } from './animManifest.js';
 
 export class SpriteBank {
   constructor() {
@@ -99,7 +99,7 @@ export class SpriteBank {
    * trees sway through their lean frames, machines/fires cycle their flames.
    */
   variant(key, time = 0, seed = 0) {
-    const sw = SWAY[key];
+    const sw = SWAY[key] || SWAY_ANIM[key];
     if (sw) { const s = Math.sin(time * 1.25 + seed); return sw[s < -0.35 ? 0 : s > 0.35 ? 2 : 1]; }
     const v = this.variants[key];
     if (v) return v[Math.floor(time * 6 + seed) % v.length & 0x7fffffff];

@@ -392,12 +392,22 @@ class Game {
     if (f < 1) return (1 - f) / 0.08 * 0.48;
     return 0;
   }
+  // day/night flips don't change the biome, so poll the music scene
+  _musicSceneT = 0;
+  _pollMusicScene(dt) {
+    this._musicSceneT += dt;
+    if (this._musicSceneT < 1.5) return;
+    this._musicSceneT = 0;
+    if (this.currentBiome) this.audio.setScene(this.currentBiome.id, this.isNight());
+  }
+
   updateBiome(silent = false) {
     const b = biomeAt(Math.floor(this.player.x / TILE), Math.floor(this.player.y / TILE));
     if (!this.currentBiome || b.id !== this.currentBiome.id) {
       this.currentBiome = b;
       if (!silent) this.weatherT = Math.min(this.weatherT, 6);
       this.audio.setBiome(b.id);
+      this.audio.setScene(b.id, this.isNight());
       if (!this.discovered.has(b.id)) {
         this.discovered.add(b.id);
         if (!silent) { this.bridge.happytime(); this.hud.toast('New biome discovered: ' + b.name, 'good'); }
@@ -1216,7 +1226,7 @@ class Game {
       if (n === 5) acc = 0;
       this.vfx.update(dt);
       this._render(acc / step, dt);
-      if (this.started) this.hud.update(dt);
+      if (this.started) { this.hud.update(dt); this._pollMusicScene(dt); }
     };
     requestAnimationFrame(frame);
   }

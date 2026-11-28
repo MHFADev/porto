@@ -197,8 +197,11 @@ export function nodeAt(tx, ty) {
     if (r < acc) {
       // keep a clear radius around spawn
       if (Math.abs(tx - 8) < 2 && Math.abs(ty - 8) < 2) return null;
-      // elevation dressing: ridges grow highland trees, shores lowland ones
-      if (type === 'tree' || type === 'pine' || type === 'deserttree' || type === 'swamptree') {
+      // elevation dressing: ridges grow highland trees, shores lowland
+      // ones — MEADOW ONLY (v2.18 texture fix: the override used to fire
+      // in every biome, planting meadow highland/lowland trees inside
+      // the tundra, mire, badlands and void)
+      if (type === 'tree' && biome.id === 'meadow') {
         const el = elevationAt(tx, ty);
         if (el > 0.52) return 'hitree';
         if (el < 0.40 && hash2(tx, ty, 5150) < 0.5) return 'lotree';

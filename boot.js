@@ -19,3 +19,14 @@ try {
     window.__ASSET_URLS['assets/music/title_theme.mp3'] = themeUrl;
   }
 } catch (e) { console.warn('theme decode failed', e); }
+
+// meadow day track: base64 -> blob URL, registered for window.__U lookups
+try {
+  if (window.__B64_music) {
+    const bin = atob(window.__B64_music);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    window.__ASSET_URLS = window.__ASSET_URLS || {};
+    window.__ASSET_URLS['assets/music/meadow_day.mp3'] = URL.createObjectURL(new Blob([bytes], { type: 'audio/mpeg' }));
+  }
+} catch (e) { console.warn('music decode failed', e); }

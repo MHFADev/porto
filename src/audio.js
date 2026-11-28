@@ -14,6 +14,14 @@ const BIOME_THEMES = {
   void:    { root: 42, tempo: 124, scale: [0, 1, 5, 6, 10, 12, 13, 17], wave: 'sawtooth' },
 };
 
+// Owner-supplied music tracks (real MP3s). When a track exists for the
+// current scene (biome + day/night), it replaces the procedural
+// chiptune; everywhere else the tracker plays. Add a file + a line
+// here and that scene gets its own song.
+const FILE_TRACKS = {
+  meadow_day: 'assets/music/meadow_day.mp3',
+};
+
 export class ProceduralAudioEngine {
   constructor() {
     this.ctx = null;
@@ -107,7 +115,11 @@ export class ProceduralAudioEngine {
     if (!this.isPlaying) this.startMusic();
   }
 
-  _syncThemeVolume() { if (this.titleAudio) this.titleAudio.volume = (this.muted || this.musicMuted || this.adMuted) ? 0 : 0.55; }
+  _syncThemeVolume() {
+    const v = (this.muted || this.musicMuted || this.adMuted) ? 0 : 0.55;
+    if (this.titleAudio) this.titleAudio.volume = v;
+    if (this.trackAudio) this.trackAudio.volume = v;
+  }
 
   _applyVolumes() {
     this._syncThemeVolume();
@@ -135,8 +147,36 @@ export class ProceduralAudioEngine {
 
   _freq(midi) { return 440 * Math.pow(2, (midi - 69) / 12); }
 
+  // Called by the game whenever biome or day/night may have changed.
+  setScene(biome, isNight) {
+    const key = biome + (isNight ? '_night' : '_day');
+    if (key === this._sceneKey) return;
+    this._sceneKey = key;
+    const url = FILE_TRACKS[key];
+    if (url) this._startFileTrack(key, url);
+    else this._stopFileTrack();
+  }
+  _startFileTrack(key, url) {
+    try {
+      if (!this.trackAudio) {
+        this.trackAudio = new Audio();
+        this.trackAudio.loop = true; this.trackAudio.preload = 'auto';
+      }
+      const full = (typeof window !== 'undefined' && window.__U) ? window.__U(url) : url;
+      if (this.trackKey !== key) { this.trackAudio.src = full; this.trackKey = key; }
+      this.fileTrackActive = true;
+      this._syncThemeVolume();
+      if (this.trackAudio.paused) { const pr = this.trackAudio.play(); if (pr) pr.catch(() => {}); }
+    } catch { this.fileTrackActive = false; }
+  }
+  _stopFileTrack() {
+    this.fileTrackActive = false;
+    if (this.trackAudio && !this.trackAudio.paused) this.trackAudio.pause();
+  }
+
   _scheduler() {
     if (!this.ctx || this.ctx.state !== 'running') return;
+    if (this.fileTrackActive) { this.nextNoteTime = this.ctx.currentTime + 0.06; return; }
     const spb = 60 / this.theme.tempo / 4;
     while (this.nextNoteTime < this.ctx.currentTime + 0.12) {
       this._scheduleStep(this.step, this.nextNoteTime, spb);

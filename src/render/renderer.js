@@ -21,7 +21,7 @@ export class VFX {
   constructor() {
     this.particles = makePool(600, () => ({ x: 0, y: 0, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 1, color: '#fff', size: 2, grav: 0, glow: false, groundY: 0 }));
     this.texts = makePool(120, () => ({ x: 0, y: 0, life: 0, maxLife: 1, str: '', color: '#fff', size: 8, crit: false }));
-    this.bolts = []; this.rings = []; this.ghosts = [];
+    this.bolts = []; this.rings = []; this.ghosts = []; this.slashes = [];
     this.shakeX = 0; this.shakeY = 0; this.shakeVx = 0; this.shakeVy = 0;
   }
   burst(x, y, color, n = 10, size = 2, glow = false) {
@@ -52,16 +52,12 @@ export class VFX {
     p.x = x; p.y = y; p.vx = 0; p.vy = -9;
     p.life = p.maxLife = 0.7; p.color = color; p.size = 1; p.grav = 0; p.glow = true; p.groundY = 0;
   }
-  slash(x, y, dirX, dirY, color = '#ffe07d') {
-    const base = Math.atan2(dirY, dirX);
-    for (let i = 0; i < 9; i++) {
-      const a = base - 1.05 + (i / 8) * 2.1;
-      const r = 12 + i * 2;
-      const p = poolGet(this.particles); if (!p) return;
-      p.x = x + Math.cos(a) * r; p.y = y + Math.sin(a) * r;
-      p.vx = Math.cos(a) * 10; p.vy = Math.sin(a) * 10 - 4;
-      p.life = p.maxLife = 0.16 + i * 0.012; p.color = i % 3 === 0 ? '#fff8e7' : color; p.size = i % 3 === 0 ? 2 : 1; p.grav = 0; p.glow = true; p.groundY = 0;
-    }
+  slash(x, y, dirX, dirY) {
+    // Flow slash sprite (v2.17): a 4-frame arc that ignites, grows,
+    // peaks and dissolves, rotated toward the aim. The old particle
+    // arc was removed at the owner's request.
+    this.slashes.push({ x: x + dirX * 12, y: y + dirY * 12, ang: Math.atan2(dirY, dirX), life: 0.22, maxLife: 0.22, flip: dirX < 0 });
+    if (this.slashes.length > 12) this.slashes.shift();
   }
   damageNumber(x, y, val, kind = 'hit') {
     const t = poolGet(this.texts); if (!t) return;
@@ -103,6 +99,8 @@ export class VFX {
     this.rings = this.rings.filter((r) => r.life > 0);
     for (const g of this.ghosts) g.life -= dt;
     this.ghosts = this.ghosts.filter((g) => g.life > 0);
+    for (const s of this.slashes) s.life -= dt;
+    this.slashes = this.slashes.filter((s) => s.life > 0);
     // spring-damped shake
     this.shakeVx += (-this.shakeX * 190 - this.shakeVx * 13) * dt;
     this.shakeVy += (-this.shakeY * 190 - this.shakeVy * 13) * dt;
@@ -305,7 +303,18 @@ export class Renderer {
     if (merchant && merchant.x - camX > -48 && merchant.y - camY > -64 && merchant.x - camX < this.viewW + 48 && merchant.y - camY < this.viewH + 48) drawables.push({ y: merchant.y + 6, kind: 'merchant', m: merchant });
     for (const v of (S.villagers && S.villagers.list) || []) if (!v.indoors && v.downT <= 0 && v.x - camX > -40 && v.y - camY > -56 && v.x - camX < this.viewW + 40 && v.y - camY < this.viewH + 40) drawables.push({ y: v.y + 6, kind: 'villager', v });
     for (const t of (S.traders && S.traders.list) || []) if (t.x - camX > -40 && t.y - camY > -56 && t.x - camX < this.viewW + 40 && t.y - camY < this.viewH + 40) drawables.push({ y: t.y + 6, kind: 'trader', t });
-    for (const g of (S.guardians && S.guardians.list) || []) if (g.downT <= 0 && g.x - camX > -40 && g.y - camY > -56 && g.x - camX < this.viewW + 40 && g.y - camY < this.viewH + 40) drawables.push({ y: g.y + 6, kind: 'guardian', g });
+    const visGuardians = [];
+    for (const g of (S.guardians && S.guardians.list) || []) if (g.downT <= 0 && g.x - camX > -40 && g.y - camY > -56 && g.x - camX < this.viewW + 40 && g.y - camY < this.viewH + 40) { drawables.push({ y: g.y + 6, kind: 'guardian', g }); visGuardians.push(g); }
+    // nameplate de-overlap (v2.18): guardians patrolling in a bunch used
+    // to stack their labels into unreadable mush — assign stacked rows
+    visGuardians.sort((a, b2) => a.y - b2.y);
+    const placedLabels = [];
+    for (const g of visGuardians) {
+      let row = 0;
+      while (placedLabels.some((p) => Math.abs(p.x - g.x) < 64 && Math.abs(p.ly - (g.y - row * 10)) < 9)) row++;
+      g._lrow = row;
+      placedLabels.push({ x: g.x, ly: g.y - row * 10 });
+    }
     for (const chunk of chunks.chunks.values()) { const ws = villageWaystone(chunk.cx, chunk.cy); if (ws && ws.x - camX > -48 && ws.y - camY > -64 && ws.x - camX < this.viewW + 48 && ws.y - camY < this.viewH + 48) drawables.push({ y: ws.y + 6, kind: 'vstone', ws }); }
     if (!isDepth()) for (const chunk of chunks.chunks.values()) { const ce = caveEntranceAt(chunk.cx, chunk.cy); if (ce && ce.x - camX > -48 && ce.y - camY > -64 && ce.x - camX < this.viewW + 48 && ce.y - camY < this.viewH + 48) drawables.push({ y: ce.y + 6, kind: 'caveent', ce }); }
     if (isDepth()) { const di = depthInfo(); drawables.push({ y: di.ay * TILE + 14, kind: 'caveexit', di }); }
@@ -417,6 +426,27 @@ export class Renderer {
       ctx.globalAlpha = (g.life / g.maxLife) * 0.45;
       ctx.drawImage(g.canvas, Math.round(g.x - camX), Math.round(g.y - camY));
       ctx.globalAlpha = 1;
+    }
+    // --- slash sprites (Flow) ---
+    if (this.sprites && this.sprites.anims.slashfx) {
+      const seq = this.sprites.anims.slashfx.idle;
+      ctx.globalCompositeOperation = 'lighter';
+      for (const s of vfx.slashes) {
+        const prog = 1 - s.life / s.maxLife;
+        const key = seq[Math.min(seq.length - 1, Math.floor(prog * seq.length))];
+        const im = this.sprites.get(key);
+        if (!im) continue;
+        const sx = Math.round(s.x - camX), sy = Math.round(s.y - camY);
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(s.ang + Math.PI / 2);
+        if (s.flip) ctx.scale(1, -1);
+        ctx.globalAlpha = prog > 0.75 ? 1 - (prog - 0.75) * 2.4 : 1;
+        ctx.drawImage(im, -28, -28);
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
     }
     // --- particles ---
     for (const p of vfx.particles) {
@@ -578,9 +608,8 @@ export class Renderer {
     const img = this.sprites.get(skey, { flash: node.hitT > 0.05 });
     const sz = this.sprites.size(skey);
     const isTree = node.type === 'tree' || node.type === 'pine' || node.type === 'voidtree' || node.type === 'deserttree' || node.type === 'swamptree' || node.type === 'hitree' || node.type === 'lotree';
-    // idle animation (v2.14): every tree sways in the wind — a shear
-    // around the trunk base, phased per tree so the forest breathes
-    const sway = isTree ? Math.sin(time * 1.4 + node.sway * 6.28) * 0.028 + Math.sin(time * 2.9 + node.sway * 13.7) * 0.010 : 0;
+    // (v2.18: the old shear sway was removed at the owner's request —
+    // trees stand still until real Flow-generated idle frames land.)
     const hitShake = node.hitT > 0 ? Math.round((Math.random() - 0.5) * 2) : 0;
     const dy = 0;
     this._contactShadow(node.x, node.y + 8, Math.min(30, Math.max(12, sz.w * 0.62)), sz.h >= 40 ? 9 : 6, camX, camY);
@@ -589,16 +618,7 @@ export class Renderer {
     let alpha = 1;
     if (isTree && player && player.y < node.y - 2 && player.y > node.y - 52 && Math.abs(player.x - node.x) < 26) alpha = 0.45;
     this.ctx.globalAlpha = alpha;
-    if (isTree && sway !== 0) {
-      // draw sheared around the base point: trunk stays, canopy drifts
-      const bx = Math.round(node.x + hitShake - camX), by = Math.round(node.y + 8 - camY);
-      this.ctx.save();
-      this.ctx.transform(1, 0, sway, 1, bx - sway * by, by);
-      this.ctx.drawImage(img, Math.round(-sz.w / 2), -sz.h);
-      this.ctx.restore();
-    } else {
-      this.ctx.drawImage(img, Math.round(node.x - sz.w / 2 + hitShake - camX), Math.round(node.y + 8 - sz.h + dy - camY));
-    }
+    this.ctx.drawImage(img, Math.round(node.x - sz.w / 2 + hitShake - camX), Math.round(node.y + 8 - sz.h + dy - camY));
     this.ctx.globalAlpha = 1;
     // crystalline glint: a 3x3 cross sparkle that blinks on fantasy ores
     if ((node.type === 'crystal' || node.type === 'cryo' || node.type === 'shard' || node.type === 'embercrystal') && Math.sin(time * 2.1 + node.sway * 3) > 0.93) {
@@ -1014,7 +1034,7 @@ export class Renderer {
     this.ctx.drawImage(img, sx, sy, dw, dh);
     // gold nameplate: name + GUARDIAN
     const label = g.name.toUpperCase() + ' - GUARDIAN';
-    drawPixelText(this.ctx, label, Math.round(g.x - camX), Math.round(g.y - dh - 13 - camY), { scale: 1, color: '#ffd24d', align: 'center' });
+    drawPixelText(this.ctx, label, Math.round(g.x - camX), Math.round(g.y - dh - 13 - (g._lrow || 0) * 10 - camY), { scale: 1, color: '#ffd24d', align: 'center' });
     if (g.hp < g.maxHp) {
       const bx = Math.round(g.x - 16 - camX), by = Math.round(g.y - dh - 9 - camY);
       this.ctx.fillStyle = '#120f1f'; this.ctx.fillRect(bx - 1, by - 1, 34, 5);
