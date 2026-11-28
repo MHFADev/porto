@@ -19,6 +19,7 @@ import { Combat } from './systems/combat.js';
 import { Critters } from './systems/critters.js';
 import { Villagers } from './systems/villagers.js';
 import { Traders, TRADER_TYPES } from './systems/traders.js';
+import { Guardians } from './systems/guardians.js';
 import { BuildingSystem } from './systems/building.js';
 import { BountyBoard } from './systems/bounties.js';
 import { Abilities, ABILITY_DEFS, ABILITY_BY_ID } from './systems/abilities.js';
@@ -81,6 +82,7 @@ class Game {
     this.critters = new Critters();
     this.villagers = new Villagers();
     this.traders = new Traders();
+    this.guardians = new Guardians();
     this.villagesFound = new Set();
     this.caveReturn = null;
     this.setPoint = null;
@@ -1275,6 +1277,7 @@ class Game {
     this.critters.update(dt, p);
     this.villagers.update(dt, p);
     this.traders.update(dt, p);
+    if (!isDepth()) this.guardians.update(dt, { player: p, combat: this.combat, onDown: () => this.hud.toast(t('guardianDown'), 'bad') });
     this._updateVillageDiscovery(dt);
     // Keep ambient pressure on the simulation clock; spawnDirector applies its own
     // cooldown and safe-radius checks, while this hook respects player buildings.
@@ -1388,7 +1391,7 @@ class Game {
       inCave: isDepth(),
       buildGhost: this.started ? this.buildGhost() : null,
       targetNode: target || null,
-      merchant: this.merchant, critters: this.critters, villagers: this.villagers, traders: this.traders, villagesFound: this.villagesFound, setPoint: this.setPoint,
+      merchant: this.merchant, critters: this.critters, villagers: this.villagers, traders: this.traders, guardians: this.guardians, villagesFound: this.villagesFound, setPoint: this.setPoint,
       fx: (() => { const w = this.inventory.equippedGear('weapon'); return w && w.element ? ELEMENTS[w.element] : null; })(),
       weaponIcon: (() => { const w = this.inventory.equippedGear('weapon'); return w ? gearIconFor(w) : null; })(),
       prevPlayer: this.prevPlayer, prevMerchant: this.prevMerchant, renderAlpha, renderDt,

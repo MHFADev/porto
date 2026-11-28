@@ -122,6 +122,35 @@ const TREE_SPECIES = {
   lotree: ['etree_lo0', 'etree_lo1', 'etree_lo2', 'etree_lo3'],
 };
 
+// Ambient colour grade keyframes across the day fraction (v2.11):
+// dawn rose -> morning gold -> neutral noon -> golden afternoon ->
+// sunset orange -> dusk violet -> deep blue night -> pre-dawn indigo.
+// Adjacent stops are lerped every frame, so phase changes melt.
+const AMBIENT_STOPS = [
+  [0.00, 255, 190, 118, 0.055], [0.10, 255, 214, 150, 0.035],
+  [0.21, 255, 232, 190, 0.018], [0.34, 255, 198, 118, 0.050],
+  [0.42, 255, 156, 74, 0.150], [0.47, 255, 118, 58, 0.260],
+  [0.52, 126, 62, 152, 0.230], [0.58, 54, 52, 124, 0.150],
+  [0.70, 42, 50, 116, 0.150], [0.80, 34, 42, 108, 0.170],
+  [0.88, 40, 44, 112, 0.150], [0.93, 96, 66, 132, 0.160],
+  [0.97, 255, 140, 88, 0.220], [1.00, 255, 190, 118, 0.055],
+];
+function ambientAt(frac) {
+  const f = ((frac % 1) + 1) % 1;
+  for (let i = 0; i < AMBIENT_STOPS.length - 1; i++) {
+    const A = AMBIENT_STOPS[i], B = AMBIENT_STOPS[i + 1];
+    if (f >= A[0] && f <= B[0]) {
+      const t = (f - A[0]) / Math.max(0.0001, B[0] - A[0]);
+      return [
+        Math.round(A[1] + (B[1] - A[1]) * t), Math.round(A[2] + (B[2] - A[2]) * t),
+        Math.round(A[3] + (B[3] - A[3]) * t), A[4] + (B[4] - A[4]) * t,
+      ];
+    }
+  }
+  const L = AMBIENT_STOPS[AMBIENT_STOPS.length - 1];
+  return [L[1], L[2], L[3], L[4]];
+}
+
 export class Renderer {
   constructor(canvas, sprites) {
     this.canvas = canvas;
@@ -173,6 +202,7 @@ export class Renderer {
     const authMerchant = S.merchant;
     const prevMerchant = S.prevMerchant || authMerchant;
     const merchant = authMerchant ? { ...authMerchant, x: lerp(prevMerchant.x, authMerchant.x, alpha), y: lerp(prevMerchant.y, authMerchant.y, alpha) } : null;
+    this._sun = this._computeSun(S.dayFrac ?? 0.25, !!S.inCave);
     ctx.setTransform(this.renderScale || 1, 0, 0, this.renderScale || 1, this.offsetX, this.offsetY);
     ctx.imageSmoothingEnabled = false;
     const lookX = player.aimX * 18 + (player.moving ? player.aimX * 8 : 0);
@@ -272,6 +302,7 @@ export class Renderer {
     if (merchant && merchant.x - camX > -48 && merchant.y - camY > -64 && merchant.x - camX < this.viewW + 48 && merchant.y - camY < this.viewH + 48) drawables.push({ y: merchant.y + 6, kind: 'merchant', m: merchant });
     for (const v of (S.villagers && S.villagers.list) || []) if (v.x - camX > -40 && v.y - camY > -56 && v.x - camX < this.viewW + 40 && v.y - camY < this.viewH + 40) drawables.push({ y: v.y + 6, kind: 'villager', v });
     for (const t of (S.traders && S.traders.list) || []) if (t.x - camX > -40 && t.y - camY > -56 && t.x - camX < this.viewW + 40 && t.y - camY < this.viewH + 40) drawables.push({ y: t.y + 6, kind: 'trader', t });
+    for (const g of (S.guardians && S.guardians.list) || []) if (g.downT <= 0 && g.x - camX > -40 && g.y - camY > -56 && g.x - camX < this.viewW + 40 && g.y - camY < this.viewH + 40) drawables.push({ y: g.y + 6, kind: 'guardian', g });
     for (const chunk of chunks.chunks.values()) { const ws = villageWaystone(chunk.cx, chunk.cy); if (ws && ws.x - camX > -48 && ws.y - camY > -64 && ws.x - camX < this.viewW + 48 && ws.y - camY < this.viewH + 48) drawables.push({ y: ws.y + 6, kind: 'vstone', ws }); }
     if (!isDepth()) for (const chunk of chunks.chunks.values()) { const ce = caveEntranceAt(chunk.cx, chunk.cy); if (ce && ce.x - camX > -48 && ce.y - camY > -64 && ce.x - camX < this.viewW + 48 && ce.y - camY < this.viewH + 48) drawables.push({ y: ce.y + 6, kind: 'caveent', ce }); }
     if (isDepth()) { const di = depthInfo(); drawables.push({ y: di.ay * TILE + 14, kind: 'caveexit', di }); }
@@ -326,6 +357,7 @@ export class Renderer {
       else if (d.kind === 'merchant') this._drawMerchant(d.m, camX, camY, time, player);
       else if (d.kind === 'villager') this._drawVillager(d.v, camX, camY, time, player);
       else if (d.kind === 'trader') this._drawTrader(d.t, camX, camY, time, player);
+      else if (d.kind === 'guardian') this._drawGuardian(d.g, camX, camY, time);
       else if (d.kind === 'vstone') this._drawVillageWaystone(d.ws, camX, camY, time);
       else if (d.kind === 'critter') this._drawCritter(d.c, camX, camY, time);
       else if (d.kind === 'vbuild') this._drawVillageBuilding(d.b, camX, camY, time, S.darkness || 0);
@@ -447,6 +479,66 @@ export class Renderer {
 
   /** Pixel-exact contact shadow: a stepped ellipse built from 1px rows,
    *  soft outer ring + darker core. No blur, no antialiasing. */
+  /** Realistic light model (v2.11): the sun crosses the sky from the
+   * 0.92 sunrise to the 0.50 sunset; the moon mirrors it at night.
+   * Returns the active body's shadow direction/length/strength — long
+   * soft shadows at the horizon, short crisp ones overhead, fading
+   * out entirely in the twilight gap, exactly like the real sky. */
+  _computeSun(frac, inCave) {
+    if (inCave) return { alpha: 0, glow: 0, dirX: 0, dirY: 0, len: 0, isDay: true };
+    const DAYLEN = 0.58; // sunrise 0.92 -> sunset 0.50 (wraps midnight)
+    const dp = (frac - 0.92 + 1) % 1;
+    const isDay = dp < DAYLEN;
+    const p = isDay ? dp / DAYLEN : (dp - DAYLEN) / (1 - DAYLEN);
+    const elev = Math.sin(Math.PI * p);
+    const fade = Math.min(1, elev / 0.14); // shadows dissolve at the horizon
+    return {
+      isDay, elev,
+      dirX: -Math.cos(Math.PI * p),
+      dirY: Math.sin(Math.PI * p) * 0.5,
+      len: 0.30 + (1 - elev) * 1.25,
+      alpha: (isDay ? 0.20 + 0.26 * elev : 0.10 + 0.14 * elev) * fade,
+      glow: isDay ? (1 - elev) * 0.16 : 0.045,
+    };
+  }
+
+  _silhouette(img, moon) {
+    if (!img || !img.width) return null;
+    let e = this._silCache && this._silCache.get(img);
+    if (!e) {
+      const mk = (color) => {
+        const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+        const g = c.getContext('2d');
+        g.drawImage(img, 0, 0);
+        g.globalCompositeOperation = 'source-in';
+        g.fillStyle = color; g.fillRect(0, 0, c.width, c.height);
+        return c;
+      };
+      e = { sun: mk('#0d0a18'), moon: mk('#101c3f') };
+      (this._silCache || (this._silCache = new WeakMap())).set(img, e);
+    }
+    return moon ? e.moon : e.sun;
+  }
+
+  /** Project the sprite's own silhouette onto the ground along the
+   * active light body's direction — a real cast shadow. */
+  _castShadow(img, cx, groundY, camX, camY, dw, dh) {
+    const sun = this._sun;
+    if (!sun || sun.alpha <= 0.01 || !img) return;
+    const sil = this._silhouette(img, !sun.isDay);
+    if (!sil) return;
+    const w = dw || img.width, h = dh || img.height;
+    const L = sun.len, dx = sun.dirX, dy = sun.dirY;
+    const gx = cx - camX, gy = groundY - camY;
+    const sc = this.renderScale || 1, ox = this.offsetX || 0, oy = this.offsetY || 0;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.globalAlpha = sun.alpha;
+    ctx.setTransform(sc, 0, -dx * L * sc, -dy * L * sc, (gx - w / 2 + dx * L * h) * sc + ox, (gy + dy * L * h) * sc + oy);
+    ctx.drawImage(sil, 0, 0, w, h);
+    ctx.restore();
+  }
+
   _contactShadow(x, footY, w, h, camX = this.camX, camY = this.camY) {
     const ctx = this.ctx;
     const cx = Math.round(x - camX), cy = Math.round(footY - camY);
@@ -485,6 +577,7 @@ export class Renderer {
     const hitShake = node.hitT > 0 ? Math.round((Math.random() - 0.5) * 2) : 0;
     const dy = 0;
     this._contactShadow(node.x, node.y + 8, Math.min(30, Math.max(12, sz.w * 0.62)), sz.h >= 40 ? 9 : 6, camX, camY);
+    if (isTree) this._castShadow(img, node.x, node.y + 8, camX, camY, sz.w, sz.h);
     // canopy occlusion fade (Bible 5.1): never hide the player behind leaves
     let alpha = 1;
     if (isTree && player && player.y < node.y - 2 && player.y > node.y - 52 && Math.abs(player.x - node.x) < 26) alpha = 0.45;
@@ -555,6 +648,7 @@ export class Renderer {
     const sz = this.sprites.size(bkey);
     if (b.type === 'floor') { this.ctx.drawImage(img, Math.round(b.tx * TILE - camX), Math.round(b.ty * TILE - camY)); return; }
     this._contactShadow(b.x, b.y + 8, Math.min(28, sz.w * 0.8), 6, camX, camY);
+    this._castShadow(img, b.x, b.y + 8, camX, camY, sz.w, sz.h);
     this.ctx.drawImage(img, Math.round(b.x - sz.w / 2 - camX), Math.round(b.y + 8 - sz.h - camY));
     if (def.machine === 'turret' || def.machine === 'quarry' || def.machine === 'lumber') {
       const bob = Math.round(Math.sin(time * 3 + b.id) * 0.8);
@@ -673,6 +767,7 @@ export class Renderer {
     const sz = this.sprites.size(b.key);
     const sx = Math.round(b.x - sz.w / 2 - camX), sy = Math.round(b.y - sz.h + 8 - camY);
     this._contactShadow(b.x, b.y + 8, sz.w * 0.98, 4, camX, camY);
+    this._castShadow(img, b.x, b.y + 8, camX, camY, sz.w, sz.h);
     this.ctx.drawImage(img, sx, sy);
     // Grass tufts overlapping the baked-in foundation's front edge.
     {
@@ -754,6 +849,7 @@ export class Renderer {
     let sx = Math.round(e.x - dw / 2 - camX), sy = Math.round(e.y + 8 - dh - camY);
     if (e.flying) sy -= 7 + Math.round(Math.sin(time * 6 + (e.orbitPhase || 0) * 3) * 2); // hover bob
     this._contactShadow(e.x, e.y + 8, e.boss ? 52 : Math.max(14, dw * 0.62), e.boss ? 14 : 6, camX, camY);
+    this._castShadow(img, e.x, e.y + 8, camX, camY, dw, dh);
     this.ctx.drawImage(img, sx, sy, dw, dh);
     // elemental status tints (v1.2): frozen/rooted = icy veil, burning = ember veil
     if (e.slowT > 0) {
@@ -789,6 +885,7 @@ export class Renderer {
     const fr = this.sprites.frameInfo(m.sprite || 'merchant', 'idle', time, {});
     const sz = this.sprites.frameSize('merchant');
     this._contactShadow(m.x, m.y + 8, 20, 6, camX, camY);
+    this._castShadow(fr.img, m.x, m.y + 8, camX, camY, sz.w, sz.h);
     this.ctx.drawImage(fr.img, Math.round(m.x - sz.w / 2 - camX), Math.round(m.y + 8 - sz.h - camY));
     // diegetic speech bubble (Bible 7.3): anchored above THIS merchant,
     // with a pointer triangle - only when the player is close enough
@@ -810,6 +907,7 @@ export class Renderer {
     const fr = this.sprites.frameInfo(v.kind, v.moving ? 'run' : 'idle', time * (v.moving ? 1.7 : 1) + v.seed * 3, { flip: v.face < 0 });
     const sz = this.sprites.frameSize(v.kind);
     this._contactShadow(v.x, v.y + 7, 17, 5, camX, camY);
+    this._castShadow(fr.img, v.x, v.y + 7, camX, camY, sz.w, sz.h);
     this.ctx.drawImage(fr.img, Math.round(v.x - sz.w / 2 - camX), Math.round(v.y + 7 - sz.h - camY));
     if (player && Math.hypot(player.x - v.x, player.y - v.y) < 28) {
       const label = '[E] TALK';
@@ -828,6 +926,7 @@ export class Renderer {
     const fr = this.sprites.frameInfo(t.def.sprite, 'idle', time + t.seed * 3, { flip: t.face < 0 });
     const sz = this.sprites.frameSize(t.def.sprite);
     this._contactShadow(t.x, t.y + 7, 18, 5, camX, camY);
+    this._castShadow(fr.img, t.x, t.y + 7, camX, camY, sz.w, sz.h);
     this.ctx.drawImage(fr.img, Math.round(t.x - sz.w / 2 - camX), Math.round(t.y + 7 - sz.h - camY));
     if (player && Math.hypot(player.x - t.x, player.y - t.y) < 30) {
       const label = '[E] TRADE';
@@ -842,10 +941,37 @@ export class Renderer {
     }
   }
 
+  _drawGuardian(g, camX, camY, time) {
+    const opts = { flip: g.face < 0 };
+    if (g.hurtT > 0.08) opts.flash = true; else if (g.hurtT > 0) opts.crimson = true;
+    let img;
+    if (g.atkT > 0) {
+      const prog = Math.min(1, Math.max(0, 1 - g.atkT / 0.22));
+      img = this.sprites.get('hero_attack' + Math.min(3, Math.floor(prog * 4)), opts);
+    } else {
+      img = this.sprites.frameInfo('player', g.moving ? 'run' : 'idle', time + g.seed * 3, opts).img;
+    }
+    const sz = this.sprites.frameSize('player');
+    const dw = Math.round(sz.w * 1.12), dh = Math.round(sz.h * 1.12);
+    const sx = Math.round(g.x - dw / 2 - camX), sy = Math.round(g.y + 8 - dh - camY);
+    this._contactShadow(g.x, g.y + 8, 19, 6, camX, camY);
+    this._castShadow(img, g.x, g.y + 8, camX, camY, dw, dh);
+    this.ctx.drawImage(img, sx, sy, dw, dh);
+    // gold nameplate: name + GUARDIAN
+    const label = g.name.toUpperCase() + ' · GUARDIAN';
+    drawPixelText(this.ctx, label, Math.round(g.x - camX), Math.round(g.y - dh - 13 - camY), { scale: 1, color: '#ffd24d', align: 'center' });
+    if (g.hp < g.maxHp) {
+      const bx = Math.round(g.x - 16 - camX), by = Math.round(g.y - dh - 9 - camY);
+      this.ctx.fillStyle = '#120f1f'; this.ctx.fillRect(bx - 1, by - 1, 34, 5);
+      this.ctx.fillStyle = '#3fbf5a'; this.ctx.fillRect(bx, by, Math.round(32 * Math.max(0, g.hp / g.maxHp)), 3);
+    }
+  }
+
   _drawVillageWaystone(ws, camX, camY, time) {
     const fr = this.sprites.frameInfo('waystone', 'idle', time, {});
     const sz = this.sprites.frameSize('waystone');
     this._contactShadow(ws.x, ws.y + 2, 30, 6, camX, camY);
+    this._castShadow(fr.img, ws.x, ws.y + 2, camX, camY, sz.w, sz.h);
     this.ctx.drawImage(fr.img, Math.round(ws.x - sz.w / 2 - camX), Math.round(ws.y + 2 - sz.h - camY));
     const bob = Math.sin(time * 2.2 + ws.x * 0.05) * 2;
     this.ctx.fillStyle = '#4ef2ff';
@@ -861,12 +987,13 @@ export class Renderer {
     if (player.hurtT > 0.13) popts.flash = true; else if (player.hurtT > 0) popts.crimson = true;
     const swing = state === 'attack' ? Math.min(1, Math.max(0, 1 - player.atkT / 0.18)) : 0;
     let img;
-    if (state === 'attack') img = this.sprites.get('player_atk' + Math.min(2, Math.floor(swing * 3)), popts);
+    if (state === 'attack') img = this.sprites.get('hero_attack' + Math.min(3, Math.floor(swing * 4)), popts);
     else img = this.sprites.frameInfo('player', state, time, popts).img;
     const sz = this.sprites.frameSize('player');
     const sx = Math.round(player.x - sz.w / 2 - camX);
     const sy = Math.round(player.y + 8 - sz.h - camY);
     this._contactShadow(player.x, player.y + 7, 18, 6, camX, camY);
+    this._castShadow(img, player.x, player.y + 7, camX, camY, sz.w, sz.h);
     const bob = player.moving ? Math.round(Math.sin(time * 18) * 1) : Math.round(Math.sin(time * 2.4) * 0.35);
     const poseScale = player.dashT > 0 ? 1.08 : player.hurtT > 0 ? 0.96 : 1;
     if (player.dashT > 0) {
@@ -1001,11 +1128,24 @@ export class Renderer {
   _drawLighting(S, camX, camY) {
     const { ctx } = this;
     const frac = S.dayFrac;
-    // ---- Pass 1: ambient day/night color grade (Bible 5.3.1) ----
-    const dawnAmt = S.inCave ? 0 : Math.max(0, 1 - Math.abs(frac - 0.26) / 0.05);
-    const duskAmt = S.inCave ? 0 : Math.max(0, 1 - Math.abs(frac - 0.58) / 0.05);
-    if (dawnAmt > 0) { ctx.fillStyle = `rgba(255,160,84,${0.2 * dawnAmt})`; ctx.fillRect(0, 0, this.viewW, this.viewH); }
-    if (duskAmt > 0) { ctx.fillStyle = `rgba(110,44,128,${0.36 * duskAmt})`; ctx.fillRect(0, 0, this.viewW, this.viewH); }
+    // ---- Pass 1: ambient grade + horizon glow (v2.11 light model) ----
+    if (!S.inCave) {
+      const [ar, ag, ab, aa] = ambientAt(frac);
+      if (aa > 0.003) { ctx.fillStyle = `rgba(${ar},${ag},${ab},${aa.toFixed(3)})`; ctx.fillRect(0, 0, this.viewW, this.viewH); }
+      const sun = this._sun;
+      if (sun && sun.glow > 0.01) {
+        // the light body hugs its side of the sky: warm at the sun's
+        // horizon, cool silver where the moon rides
+        const gx = this.viewW / 2 - sun.dirX * this.viewW * 0.52;
+        const gy = this.viewH * (sun.isDay ? 0.30 : 0.20);
+        const rad = Math.max(this.viewW, this.viewH) * 0.55;
+        const grad = ctx.createRadialGradient(gx, gy, 0, gx, gy, rad);
+        const col = sun.isDay ? '255,166,88' : '148,178,255';
+        grad.addColorStop(0, `rgba(${col},${sun.glow.toFixed(3)})`);
+        grad.addColorStop(1, `rgba(${col},0)`);
+        ctx.fillStyle = grad; ctx.fillRect(0, 0, this.viewW, this.viewH);
+      }
+    }
     const dark = S.darkness;
     if (dark <= 0.02) return;
     // Keep a readable blue-violet moon wash across the map; local lights still provide focus.
