@@ -575,7 +575,9 @@ export class Renderer {
     const img = this.sprites.get(skey, { flash: node.hitT > 0.05 });
     const sz = this.sprites.size(skey);
     const isTree = node.type === 'tree' || node.type === 'pine' || node.type === 'voidtree' || node.type === 'deserttree' || node.type === 'swamptree' || node.type === 'hitree' || node.type === 'lotree';
-    const sway = 0;
+    // idle animation (v2.14): every tree sways in the wind — a shear
+    // around the trunk base, phased per tree so the forest breathes
+    const sway = isTree ? Math.sin(time * 1.4 + node.sway * 6.28) * 0.028 + Math.sin(time * 2.9 + node.sway * 13.7) * 0.010 : 0;
     const hitShake = node.hitT > 0 ? Math.round((Math.random() - 0.5) * 2) : 0;
     const dy = 0;
     this._contactShadow(node.x, node.y + 8, Math.min(30, Math.max(12, sz.w * 0.62)), sz.h >= 40 ? 9 : 6, camX, camY);
@@ -584,7 +586,16 @@ export class Renderer {
     let alpha = 1;
     if (isTree && player && player.y < node.y - 2 && player.y > node.y - 52 && Math.abs(player.x - node.x) < 26) alpha = 0.45;
     this.ctx.globalAlpha = alpha;
-    this.ctx.drawImage(img, Math.round(node.x - sz.w / 2 + sway + hitShake - camX), Math.round(node.y + 8 - sz.h + dy - camY));
+    if (isTree && sway !== 0) {
+      // draw sheared around the base point: trunk stays, canopy drifts
+      const bx = Math.round(node.x + hitShake - camX), by = Math.round(node.y + 8 - camY);
+      this.ctx.save();
+      this.ctx.transform(1, 0, sway, 1, bx - sway * by, by);
+      this.ctx.drawImage(img, Math.round(-sz.w / 2), -sz.h);
+      this.ctx.restore();
+    } else {
+      this.ctx.drawImage(img, Math.round(node.x - sz.w / 2 + hitShake - camX), Math.round(node.y + 8 - sz.h + dy - camY));
+    }
     this.ctx.globalAlpha = 1;
     // crystalline glint: a 3x3 cross sparkle that blinks on fantasy ores
     if ((node.type === 'crystal' || node.type === 'cryo' || node.type === 'shard' || node.type === 'embercrystal') && Math.sin(time * 2.1 + node.sway * 3) > 0.93) {
@@ -993,7 +1004,7 @@ export class Renderer {
       img = this.sprites.frameInfo('player', g.moving ? 'run' : 'idle', time + g.seed * 3, opts).img;
     }
     const sz = hasArt ? this.sprites.frameSize(g.kind) : this.sprites.frameSize('player');
-    const dw = Math.round(sz.w * 1.12), dh = Math.round(sz.h * 1.12);
+    const dw = sz.w, dh = sz.h; // v2.14: guardians stand the same size as the hero
     const sx = Math.round(g.x - dw / 2 - camX), sy = Math.round(g.y + 8 - dh - camY);
     this._contactShadow(g.x, g.y + 8, 19, 6, camX, camY);
     this._castShadow(img, g.x, g.y + 8, camX, camY, dw, dh);

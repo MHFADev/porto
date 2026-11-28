@@ -658,13 +658,14 @@ export class HUD {
 
   _shopHTML(S) {
     const p = S.player;
+    const sign = '<div class="shop-sign"><img src="' + ((typeof window !== 'undefined' && window.__U) ? window.__U('assets/ui/flow/shop_sign.png') : 'assets/ui/flow/shop_sign.png') + '" alt=""></div>';
     const trader = (this.special && this.special.data) || null;
     const def = trader ? (trader.def || TRADER_TYPES[trader.type || 'general']) : TRADER_TYPES.general;
     const prices = TRADER_PRICES[trader ? (trader.type || 'general') : 'general'] || {};
     const stock = def.stock.map((item) => ({ item, price: prices[item] ?? 10, cur: PRICE_CUR[item] || 'gold' }));
     if (this.special) this.special.stock = stock;
     const who = trader && trader.name && trader.def ? `${def.name} of ${trader.name}` : 'The merchant wanders the spawn meadow.';
-    let html = `<div class="note">${who} · ${def.title}. You have ${p.gold} gold · ${p.gems} gems.</div><h3 class="px-h">BUY</h3>`;
+    let html = sign + `<div class="note">${who} · ${def.title}. You have ${p.gold} gold · ${p.gems} gems.</div><h3 class="px-h">BUY</h3>`;
     html += stock.map((s, i) => `<div class="row"><div class="grow"><span class="nm">${ITEMS[s.item].name}</span><div class="sub">${ITEMS[s.item].desc}</div></div>
     <span class="cost">${s.price} ${s.cur}</span><button class="px-btn small-btn" data-buy="${i}">BUY</button></div>`).join('');
     html += '<h3 class="px-h">SELL (from your bag)</h3>';
