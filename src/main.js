@@ -156,7 +156,7 @@ class Game {
       player: this.player, skills: this.skills, ascension: this.ascension, inventory: this.inventory,
       bounties: this.bounties, buildings: this.buildings, stats: this.stats,
       timeOfDay: this.timeOfDay, time: this.time, weatherLabel: this.weatherLabel,
-      boss: (this.combat.boss && Math.hypot(this.combat.boss.x - this.player.x, this.combat.boss.y - this.player.y) < 460) ? this.combat.boss : null, sdkHasAdblock: this.bridge.hasAdblock, buildSelection: this.buildSelection,
+      boss: (this.combat.boss && Math.hypot(this.combat.boss.x - this.player.x, this.combat.boss.y - this.player.y) < 300) ? this.combat.boss : null, sdkHasAdblock: this.bridge.hasAdblock, buildSelection: this.buildSelection,
       abilities: this.abilities, merchant: this.merchant, mouse: this.mouse,
       coords: isDepth() ? { x: depthInfo().ax, y: depthInfo().ay, z: -18 } : { x: Math.floor(this.player.x / TILE), y: Math.floor(this.player.y / TILE), z: altitudeAt(Math.floor(this.player.x / TILE), Math.floor(this.player.y / TILE)) },
       inCave: isDepth(), villagesFound: this.villagesFound, setPoint: this.setPoint,
